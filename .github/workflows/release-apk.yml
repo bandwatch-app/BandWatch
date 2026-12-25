@@ -1,21 +1,19 @@
-name: Build & Release BandWatch APK
+name: Build Release APK
 
+# Builds the unsigned release APK and puts it on the release-build branch. The owner's private key
+# never reaches GitHub: the APK is signed elsewhere with tools/sign_release.sh, then published by
+# publish-release.yml.
 on:
   push:
     tags:
       - "v*"
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag (leave blank to use v<versionName> from app/build.gradle.kts)"
-        required: false
-        default: ""
 
 permissions:
   contents: write
 
 jobs:
-  release-apk:
+  build-release:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -32,49 +30,19 @@ jobs:
         with:
           gradle-version: "8.8"
 
-      - name: Check that the signing secrets are set
-        env:
-          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::Add the RELEASE_KEYSTORE_BASE64 and RELEASE_KEYSTORE_PASSWORD secrets. See HANDOFF.md."
-            exit 1
-          fi
-
       - name: Run unit tests and build release APK
         run: gradle testDebugUnitTest assembleRelease --no-daemon --console=plain
 
-      - name: Sign BandWatch.apk
-        env:
-          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEYSTORE: ${{ runner.temp }}/release.keystore
+      - name: Put the unsigned APK on the release-build branch
         run: |
-          trap 'rm -f "$RELEASE_KEYSTORE"' EXIT
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RELEASE_KEYSTORE"
-          tools/sign_release.sh app/build/outputs/apk/release/app-release-unsigned.apk BandWatch.apk
-          ls -lh BandWatch.apk
-
-      - name: Publish public GitHub Release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          INPUT_TAG: ${{ inputs.tag }}
-        run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          elif [ -n "$INPUT_TAG" ]; then
-            TAG="$INPUT_TAG"
-          else
-            VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
-            TAG="v${VERSION_NAME}"
-          fi
-
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" BandWatch.apk --clobber
-          else
-            gh release create "$TAG" BandWatch.apk \
-              --title "BandWatch ${TAG}" \
-              --generate-notes \
-              --latest
-          fi
+          out="$(mktemp -d)"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$out/BandWatch-unsigned.apk"
+          echo "$GITHUB_SHA" > "$out/source-commit.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan release-build-tmp
+          git rm -rfq .
+          cp "$out"/* .
+          git add -f BandWatch-unsigned.apk source-commit.txt
+          git commit -qm "Unsigned release build of $GITHUB_SHA"
+          git push --force origin HEAD:refs/heads/release-build

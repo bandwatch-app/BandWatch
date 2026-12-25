@@ -28,12 +28,11 @@ jobs:
         run: gradle testDebugUnitTest assembleDebug assembleRelease --no-daemon --console=plain
 
       - name: Check release signing with a throwaway key
-        env:
-          RELEASE_KEYSTORE: ${{ runner.temp }}/throwaway.keystore
-          RELEASE_KEYSTORE_PASSWORD: throwaway
         run: |
-          keytool -genkeypair -keystore "$RELEASE_KEYSTORE" -storepass "$RELEASE_KEYSTORE_PASSWORD" \
+          keystore="$RUNNER_TEMP/throwaway.keystore"
+          keytool -genkeypair -keystore "$keystore" -storetype PKCS12 -storepass throwaway \
             -alias bandwatch -keyalg RSA -keysize 4096 -validity 30 -dname "CN=Throwaway"
+          export RELEASE_SIGNING_KEY="throwaway:$(base64 -w0 "$keystore")"
           tools/sign_release.sh app/build/outputs/apk/release/app-release-unsigned.apk /tmp/signed.apk
 
       - name: Upload test APK

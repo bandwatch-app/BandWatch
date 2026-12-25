@@ -20,3 +20,8 @@ __pycache__/
 *.pyc
 .DS_Store
 .kotlin/
+
+# Signing keys (the old public debug key is already tracked)
+*.keystore
+*.jks
+*signing-key.txt
