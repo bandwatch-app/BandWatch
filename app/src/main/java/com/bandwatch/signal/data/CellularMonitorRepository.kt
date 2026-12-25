@@ -22,6 +22,7 @@ import android.telephony.TelephonyManager
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.bandwatch.signal.model.CellularSnapshot
+import com.bandwatch.signal.model.NrSignal
 import com.bandwatch.signal.model.SimSlotInfo
 import com.bandwatch.signal.rf.NetworkModeResolver
 import kotlinx.coroutines.CoroutineScope
@@ -89,6 +90,9 @@ class CellularMonitorRepository(
 
     @Volatile
     private var latestFallbackDbm: Int? = null
+
+    @Volatile
+    private var latestNrSignal: NrSignal? = null
 
     @Volatile
     private var latestCarrierBandwidthsKhz: List<Int> = emptyList()
@@ -311,6 +315,7 @@ class CellularMonitorRepository(
         latestOperatorName = null
         latestIsRoaming = false
         latestFallbackDbm = null
+        latestNrSignal = null
         latestCarrierBandwidthsKhz = emptyList()
     }
 
@@ -439,6 +444,7 @@ class CellularMonitorRepository(
             override fun onSignalStrengthsChanged(signalStrength: SignalStrength) {
                 if (activeSubId != boundSubId) return
                 latestFallbackDbm = extractFallbackDbm(signalStrength)
+                latestNrSignal = extractNrSignal(signalStrength)
                 emitSnapshot()
             }
 
@@ -485,6 +491,7 @@ class CellularMonitorRepository(
                 if (activeSubId != boundSubId) return
                 if (signalStrength != null) {
                     latestFallbackDbm = extractFallbackDbm(signalStrength)
+                    latestNrSignal = extractNrSignal(signalStrength)
                     emitSnapshot()
                 }
             }
@@ -564,6 +571,7 @@ class CellularMonitorRepository(
             tm.signalStrength?.let {
                 if (activeSubId == boundSubId) {
                     latestFallbackDbm = extractFallbackDbm(it)
+                    latestNrSignal = extractNrSignal(it)
                 }
             }
         }
@@ -644,7 +652,8 @@ class CellularMonitorRepository(
                 dataNetworkType = effectiveDataType,
                 overrideNetworkType = latestOverrideNetworkType,
                 serviceState = latestServiceState,
-                allCells = parsedCells
+                allCells = parsedCells,
+                nrSignal = latestNrSignal
             )
         )
 
@@ -692,6 +701,7 @@ class CellularMonitorRepository(
             hasRequiredPermissions = true,
             locationServicesEnabled = locEnabled,
             modemHidNrCellInNsa = resolution.modemHidNrCellInNsa,
+            hiddenNrSignal = resolution.hiddenNrSignal,
             siteTypeBadge = siteClass?.badge,
             siteTypeDetail = siteClass?.detail
         )
@@ -699,6 +709,11 @@ class CellularMonitorRepository(
 
     private fun extractCarrierBandwidths(serviceState: ServiceState): List<Int> =
         serviceState.cellBandwidths.filter { it > 0 && it != Int.MAX_VALUE }
+
+    private fun extractNrSignal(signalStrength: SignalStrength): NrSignal? =
+        CellInfoParser.parseNrSignal(
+            signalStrength.cellSignalStrengths.filterIsInstance<CellSignalStrengthNr>().firstOrNull()
+        )
 
     private fun extractFallbackDbm(signalStrength: SignalStrength): Int? {
         val list = signalStrength.cellSignalStrengths

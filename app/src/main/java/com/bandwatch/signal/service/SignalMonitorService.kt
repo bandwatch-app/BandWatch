@@ -241,7 +241,7 @@ class SignalMonitorService : Service() {
                     RfBandLookup.formatFrequencyMhz(it)?.let { freq -> add(freq) }
                 }
                 if (snapshot.modemHidNrCellInNsa) {
-                    add("5G NSA")
+                    add(snapshot.hiddenNrSignal?.rsrpDbm?.let { "5G NSA ($it dBm)" } ?: "5G NSA")
                 }
             }
         }
