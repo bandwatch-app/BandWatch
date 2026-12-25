@@ -2,13 +2,12 @@ package com.bandwatch.signal.ui
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.bandwatch.signal.data.FccSpectrumUiState
 import com.bandwatch.signal.data.TowerSighting
@@ -37,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 class ScreensTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val lte = CellSnapshot(
         tech = NetworkTech.LTE,
@@ -77,9 +76,13 @@ class ScreensTest {
 
     private fun show(name: String, content: @Composable () -> Unit) {
         compose.setContent { BandWatchTheme(content) }
+        compose.waitForIdle()
         val dir = File("build/screens").apply { mkdirs() }
-        File(dir, "$name.png").outputStream().use {
-            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        compose.runOnUiThread {
+            val view = compose.activity.window.decorView
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 
