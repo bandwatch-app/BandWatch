@@ -60,7 +60,14 @@ gradle testDebugUnitTest assembleDebug --no-daemon --console=plain
 ## Release Workflow
 - **Pull requests:** `.github/workflows/pr-build.yml` runs the unit tests and uploads a test APK for each pull request.
 - **Release signing:** `tools/sign_release.sh` signs releases with a private key held only by the owner. The key reaches GitHub Actions through the `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD` secrets (alias `bandwatch`). Never commit it. If it is lost, installed copies can no longer be updated.
+- **Creating the key (once, by the owner, on their own device):** needs `keytool`, which comes with any JDK. Use one password for the store and the key.
+  ```bash
+  keytool -genkeypair -keystore bandwatch-release.keystore -storetype PKCS12 \
+    -alias bandwatch -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=BandWatch"
+  base64 bandwatch-release.keystore | tr -d '\n' > bandwatch-key-base64.txt
+  ```
+  Put the text file's contents in `RELEASE_KEYSTORE_BASE64` and the password in `RELEASE_KEYSTORE_PASSWORD` (repo Settings > Secrets and variables > Actions). Back up the keystore and password outside GitHub, then delete the text file.
 - **Old debug key:** `app/debug.keystore` is public. Every release up to `v2.4.0` used it, so it stays only to prove key rotation and to sign debug builds. Never publish an APK signed with it alone.
 - **Debug builds:** they install beside the real app as `BandWatch Test` (`com.bandwatch.signal.debug`).
-- **GitHub Releases (automated):** Push a `v*` tag (e.g., `git tag v2.3.4 && git push origin v2.3.4`) or dispatch `.github/workflows/release-apk.yml` to run unit tests, build and sign `BandWatch.apk`, and publish the public GitHub Release automatically.
+- **GitHub Releases (automated):** Push a `v*` tag (e.g., `git tag v2.5.0 && git push origin v2.5.0`) or dispatch `.github/workflows/release-apk.yml` to run unit tests, build and sign `BandWatch.apk`, and publish the public GitHub Release automatically.
 - **FCC Weekly Data:** `.github/workflows/fcc-spectrum-weekly.yml` publishes per-county FCC ULS JSON files to the `fcc-data` branch every Monday (and via manual dispatch). `tools/check_fcc_output.py` blocks publishing if counties, states or carriers are missing.
