@@ -70,7 +70,6 @@ import com.bandwatch.signal.data.TxLeaseAttribution
 import com.bandwatch.signal.data.TxMapShadeMode
 import com.bandwatch.signal.data.TxSpectrumDataset
 import com.bandwatch.signal.data.TxSpectrumRepository
-import com.bandwatch.signal.data.TxSubBand
 import com.bandwatch.signal.data.UsCountyEntry
 import com.bandwatch.signal.ui.theme.RfColors
 import java.util.Locale
@@ -1296,11 +1295,7 @@ private fun TxBandCard(
 ) {
     val holders = bandData?.holders.orEmpty()
     val subBands = remember(bandMeta.key, holders) {
-        if (bandMeta.key == "700") {
-            TxSpectrumRepository.split700MHz(holders)
-        } else {
-            listOf(TxSubBand(label = "", holders = holders))
-        }
+        TxSpectrumRepository.splitIntoSubBands(bandMeta.key, holders)
     }
     val leases = bandData?.leases.orEmpty()
     val isApprox = bandData?.approx == true

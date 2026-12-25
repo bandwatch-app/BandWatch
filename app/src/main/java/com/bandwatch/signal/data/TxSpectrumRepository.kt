@@ -460,36 +460,59 @@ object TxSpectrumRepository {
         note = "Licensed to FirstNet, used by AT&T"
     )
 
+    private class SubBandSpec(
+        val label: String,
+        val downlink: ClosedFloatingPointRange<Double>,
+        val uplink: ClosedFloatingPointRange<Double>? = null,
+        val blockPrefixes: String
+    )
+
+    private val subBands700 = listOf(
+        SubBandSpec("Band 12 / 17", 728.0..746.0, 698.0..716.0, "ABC"),
+        SubBandSpec("Band 13", 746.0..757.0, 776.0..787.0, "C"),
+        SubBandSpec("Band 29 (downlink only)", 716.0..728.0, blockPrefixes = "DE")
+    )
+
+    private val subBandsMmWave = listOf(
+        SubBandSpec("n258 (24 GHz)", 24_250.0..25_250.0, blockPrefixes = "ABCDEFG"),
+        SubBandSpec("n261 (28 GHz)", 27_500.0..28_350.0, blockPrefixes = "L"),
+        SubBandSpec("29 / 31 GHz (fixed wireless)", 29_100.0..31_300.0, blockPrefixes = "AB"),
+        SubBandSpec("n260 (37 / 39 GHz)", 37_000.0..40_000.0, blockPrefixes = "MN"),
+        SubBandSpec("n262 (47 GHz)", 47_200.0..48_200.0, blockPrefixes = "P")
+    )
+
     /**
-     * Splits 700 MHz holdings into the LTE bands they belong to, using the licensed frequencies.
+     * Splits wide FCC bands into the LTE/NR bands phones report, using the licensed frequencies.
      * A holder's FCC blocks can span bands: AT&T's B and C blocks are Band 12, its D block is Band 29.
+     * Other bands come back as one unlabeled group.
      */
-    fun split700MHz(holders: List<TxHolder>): List<TxSubBand> {
-        fun part(
-            downlink: ClosedFloatingPointRange<Double>,
-            uplink: ClosedFloatingPointRange<Double>?,
-            blockNames: Set<String>
-        ): List<TxHolder> = holders.mapNotNull { holder ->
+    fun splitIntoSubBands(bandKey: String, holders: List<TxHolder>): List<TxSubBand> = when (bandKey) {
+        "700" -> {
+            val split = subBands700.map { it.toSubBand(holders, ::lteChannelNote) }
+            val band14 = TxSubBand("Band 14", listOf(firstNetHolder))
+            split.take(2) + band14 + split.drop(2)
+        }
+        "mmw" -> subBandsMmWave.map { it.toSubBand(holders) { null } }
+        else -> listOf(TxSubBand(label = "", holders = holders))
+    }.filter { it.holders.isNotEmpty() }
+
+    private fun SubBandSpec.toSubBand(holders: List<TxHolder>, noteFor: (Double) -> String?) = TxSubBand(
+        label = label,
+        holders = holders.mapNotNull { holder ->
             val dl = holder.overlapMhz(downlink)
             val ul = uplink?.let { holder.overlapMhz(it) } ?: 0.0
             if (dl <= 0.001 && ul <= 0.001) return@mapNotNull null
-            val share = (dl + ul) / (holder.dl + holder.ul)
             holder.copy(
                 dl = dl,
                 ul = ul,
-                eff = holder.eff * share,
-                blocks = holder.blocks.split(",").map { it.trim() }.filter { it in blockNames }.joinToString(", "),
-                note = lteChannelNote(dl)
+                eff = holder.eff * (dl + ul) / (holder.dl + holder.ul),
+                blocks = holder.blocks.split(",").map { it.trim() }
+                    .filter { it.isNotEmpty() && it.first() in blockPrefixes }
+                    .joinToString(", "),
+                note = noteFor(dl)
             )
         }.sortedByDescending { it.dl }
-
-        return listOf(
-            TxSubBand("Band 12 / 17", part(728.0..746.0, 698.0..716.0, setOf("A", "B", "C"))),
-            TxSubBand("Band 13", part(746.0..757.0, 776.0..787.0, setOf("C"))),
-            TxSubBand("Band 14", listOf(firstNetHolder)),
-            TxSubBand("Band 29 (downlink only)", part(716.0..728.0, null, setOf("D", "E")))
-        ).filter { it.holders.isNotEmpty() }
-    }
+    )
 
     private fun TxHolder.overlapMhz(range: ClosedFloatingPointRange<Double>): Double =
         freq.sumOf { (minOf(it.endInclusive, range.endInclusive) - maxOf(it.start, range.start)).coerceAtLeast(0.0) }

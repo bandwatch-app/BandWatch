@@ -40,8 +40,8 @@ BAND_ORDER = [b[0] for b in BANDS]
 MIDBAND = {'pcs', 'aws', 'aws4', 'wcs', '25', 'cbrs', '345', 'cband'}
 
 CARRIERS = [  # parent, licensee-name patterns
-    ('AT&T', r'AT&T|New Cingular|Cingular|BellSouth|Cricket License|FirstNet|Leap Licenseco'),
-    ('Verizon', r'Cellco|Verizon|Alltel|Straight Path|XO Holdings|Nextlink|GTE Mobilnet|Los Angeles SMSA|Southwestern Bell Wireless'),
+    ('AT&T', r'AT&T|FiberTower|New Cingular|Cingular|BellSouth|Cricket License|FirstNet|Leap Licenseco'),
+    ('Verizon', r'Cellco|AirTouch Cellular|Verizon|Alltel|Straight Path|XO Holdings|Nextlink|GTE Mobilnet|Los Angeles SMSA|Southwestern Bell Wireless'),
     ('T-Mobile', r'T-Mobile|Nextel|Sprint|Clearwire|Omnipoint|Powertel|MetroPCS|Shentel|Horizon PCS|Mint Mobile|Fixed Wireless Holdings|Ka\'ena|NSAC|WBSY|TDI Acquisition|PCTV|American Telecasting|Wireless Broadband Services|People\'s Choice'),
     ('EchoStar', r'DISH|EchoStar|Gamma Acquisition|ParkerB|Manifest Wireless|American H Block|Weminuche|Northstar|SNR Wireless|American AWS-3|Wetterhorn'),
     ('US Cellular', r'United States Cellular|USCC|US Cellular|King Street Wireless'),
