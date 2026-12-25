@@ -1,32 +1,44 @@
-# BandWatch — Android 4G/5G Cellular Band & SA/NSA Monitor
+# BandWatch
 
-A minimalist, pure-AMOLED Android 4G LTE / 5G NR signal and band monitor (API 29–35, no root required) built with Kotlin & Jetpack Compose.
+**See which 4G and 5G bands your Android phone is really using.** No root, no ads, no account.
 
-## Features
-- **Live 4G LTE & 5G NR Band Detection**: Combines Android `CellIdentityLte`/`CellIdentityNr` with 3GPP TS 36.101 (EARFCN) and TS 38.101 (NR-ARFCN) frequency lookups, including frequency-aware labels (`3.45 GHz DoD` vs. `3.7 GHz C-Band` for `n77`, `2.5 GHz EBS / BRS` for `n41`).
-- **5G Standalone (SA) vs. Non-Standalone (NSA / EN-DC)**: Distinguishes **5G SA**, **5G SA+**, **5G NSA**, **5G NSA+**, **4G LTE+**, **4G LTE**, **3G**, and **2G** using `TelephonyDisplayInfo` and serving cell lists.
-- **Carrier Widths (Experimental)**: Settings shows the channel width of each carrier Android reports, without band names. No root or helper app needed; support varies by phone.
-- **Real Per-County FCC ULS Spectrum Holdings**: Resolves your live 5-digit U.S. County FIPS via the FCC Census Area API and displays real carrier spectrum holdings (Verizon, AT&T, T-Mobile, Dish) built from official FCC ULS bulk license databases—bundled on-device for all 56 U.S. states & territories (776 KB compressed) with automatic updates from the weekly `fcc-data` branch.
-- **AT&T / Cricket Small Cell & iDAS Detection**: Heuristic site classification (`ATT iDAS`, `ATT SC`, `ATT DAS`, `ATT Femto`, `ATT Metro`) based on AT&T/Cricket eNB/TAC patterns.
-- **Dual-SIM Auto-Detection**: Automatically follows your active mobile data SIM when switching SIMs, with optional manual SIM pinning.
-- **Status Bar Signal Monitor**: Optional monochrome stacked status bar icon (`n77` / `-104`) toggled right from the top bar.
-- **Privacy Mode**: One-tap toggle in Settings to hide location-identifying RF fields (`PCI`, `TAC`, `eNB`/`gNB`, `Cell ID`, `TA`, neighbor PCIs) for safe screenshot sharing.
-- **CellMapper Integration**: Quick links to locate your area/tower on CellMapper.
+[**Download the latest APK**](https://github.com/bandwatch-app/BandWatch/releases/latest/download/BandWatch.apk) · [All releases](https://github.com/bandwatch-app/BandWatch/releases)
 
-## Download
-Download the latest APK from [GitHub Releases](https://github.com/bandwatch-app/BandWatch/releases/latest).
+Requires Android 10 or newer. Your phone may ask you to allow installs from your browser.
 
-## Build from Source
+## What it does
+- **Live band and signal:** shows your current LTE or 5G band and signal strength, with clear labels such as `3.7 GHz C-Band`, `3.45 GHz DoD` and `2.5 GHz EBS / BRS`.
+- **Real 5G status:** tells apart 5G standalone (SA), 5G non-standalone (NSA) and LTE, instead of relying on the icon your carrier shows.
+- **Tower details:** PCI, TAC, eNB/gNB, cell ID, neighbor cells and timing advance, where your phone reports them.
+- **County spectrum:** shows how much spectrum Verizon, AT&T, T-Mobile and others hold in any of 3,247 U.S. counties and county equivalents, built from FCC license records. Texas has a detailed view with a map.
+- **Dual SIM:** follows the SIM you use for data, or stays on the one you pick.
+- **Status bar monitor:** an optional icon that keeps your band and signal in view while you use other apps.
+- **AT&T and Cricket site types:** a best guess at whether you are on a small cell or an indoor system.
+- **Tower notes and CellMapper links:** label the towers you know and look up the rest.
+- **Privacy Mode:** hides cell and location identifiers so you can share screenshots.
+
+## Privacy
+Signal readings stay on your phone. BandWatch goes online when you open County Spectrum, to find your county and refresh FCC data, or when you follow a link such as CellMapper.
+
+| Permission | Why |
+|---|---|
+| Precise location | Android requires it before an app can read cell IDs and bands |
+| Phone state | 5G SA/NSA detection and dual-SIM switching |
+| Notifications | Only for the optional status bar monitor |
+| Internet | County lookup and FCC data |
+
+## Good to know
+- What you see depends on what your phone's modem reports, so some fields can be blank on some models.
+- Site types are estimates, and spectrum holdings show what a carrier is licensed for, not what a tower is using.
+- BandWatch is an independent project and is not affiliated with any carrier, the FCC or CellMapper.
+
+## Build from source
+Built with Kotlin and Jetpack Compose. You need JDK 17, Gradle 8.8 and the Android SDK.
+
 ```bash
-gradle testDebugUnitTest assembleDebug --no-daemon --console=plain
+gradle testDebugUnitTest assembleDebug
 ```
-The compiled debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
 
-## FCC Data Pipeline
-`.github/workflows/fcc-spectrum-weekly.yml` runs [`tools/build_fcc_county_spectrum.py`](tools/build_fcc_county_spectrum.py) weekly to parse official public-domain FCC ULS bulk license files (`l_market.zip`, `l_cell.zip`, `l_mdsitfs.zip`) and publish per-state county JSON files to the `fcc-data` branch.
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. It installs beside the release version as **BandWatch Test**.
 
-## Permissions
-- **Precise Location (`ACCESS_FINE_LOCATION`) & System Location ON**: Required by Android to expose cell IDs, EARFCN/NR-ARFCN, and bands.
-- **Phone State (`READ_PHONE_STATE`)**: Required for `TelephonyDisplayInfo` (SA/NSA detection) and Dual-SIM switching.
-- **Notifications (`POST_NOTIFICATIONS`)**: Optional; used only when the status bar signal monitor is enabled.
-- **Internet (`INTERNET`)**: Used on-demand only when opening County Spectrum (FCC Census Area API + optional `fcc-data` refresh).
+The county data is rebuilt every week from public FCC license files by [`tools/build_fcc_county_spectrum.py`](tools/build_fcc_county_spectrum.py) and published to the [`fcc-data`](https://github.com/bandwatch-app/BandWatch/tree/fcc-data) branch.
