@@ -4,7 +4,7 @@
 
 ## Current Release
 - **App:** BandWatch (`com.bandwatch.signal`)
-- **Version:** `v2.5.0` (`versionCode = 18`)
+- **Version:** `v2.5.1` (`versionCode = 19`)
 - **Stack:** Kotlin 2.0.21, AGP 8.6.1, Gradle 8.8, Jetpack Compose BOM `2024.10.01`, `minSdk = 29`, `compileSdk = 35`, `targetSdk = 35`.
 - **Target GitHub Repo:** `https://github.com/bandwatch-app/BandWatch`. Keep personal details, employer names and private links out of this repo.
 
@@ -36,7 +36,7 @@
    - **Android AAPT2 `.gz` asset gotcha (Solved in `v2.3.6`):** `aapt2` automatically decompresses `.gz` files in `assets/` and strips the `.gz` suffix inside the APK (`assets/spectrum_tx.json`, `assets/us_county_index.tsv`, `assets/fcc_counties/*.json`). Always open bundled assets via `FccSpectrumRepository.openAssetText(context, basePath)` (which tries `basePath` then `$basePath.gz` and auto-detects gzip magic bytes).
 5. **No Shizuku (removed in `v2.5.0`):**
    - It needed a restart after every reboot and relied on Android debug text with no stable format. Do not re-add it without the user's say-so.
-   - Settings shows `ServiceState.getCellBandwidths()` as an experimental carrier-width readout. It has no band names and may hold its peak for the current cell, so keep it off the main screen until it is proven on real phones.
+   - `ServiceState.getCellBandwidths()` appears only as a tiny footnote under **About BandWatch** in Settings. On a real phone it showed just the LTE anchor's width, so do not feature it or present it as total bandwidth.
 6. **Dual-SIM cells:** `TelephonyManager.getAllCellInfo()` can return every SIM's cells. Use the per-SIM callbacks, and pass any `allCellInfo` result through `SimCellSelector.cellsForSim()`.
 
 ## Key Files
@@ -71,7 +71,7 @@ gradle testDebugUnitTest assembleDebug --no-daemon --console=plain
 - **Old debug key:** `app/debug.keystore` is public. Every release up to `v2.4.0` used it, so it stays only to prove key rotation and to sign debug builds. Never publish an APK signed with it alone.
 - **Debug builds:** they install beside the real app as `BandWatch Test` (`com.bandwatch.signal.debug`).
 - **GitHub Releases:**
-  1. Push a `v*` tag (e.g., `git tag v2.5.0 && git push origin v2.5.0`). `release-apk.yml` runs the unit tests and puts the unsigned APK on the `release-build` branch.
+  1. Push a `v*` tag (e.g., `git tag v2.5.1 && git push origin v2.5.1`). `release-apk.yml` runs the unit tests and puts the unsigned APK on the `release-build` branch.
   2. Sign it: `RELEASE_SIGNING_KEY="$(cat bandwatch-signing-key.txt)" tools/sign_release.sh BandWatch-unsigned.apk BandWatch.apk` (needs `apksigner`, `zipalign` and `keytool`).
   3. Push `BandWatch.apk` and `source-commit.txt` to the `signed-release` branch (use `git add -f`, since APKs are ignored).
   4. The owner runs the **Publish Release** workflow, which checks the signature and creates the GitHub Release.

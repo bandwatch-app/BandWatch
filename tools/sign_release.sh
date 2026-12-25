@@ -35,11 +35,13 @@ printf '%s' "${signing_key#*:}" | base64 -d > "$RELEASE_KEYSTORE"
 old_key=(--ks "$root/app/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android)
 new_key=(--ks "$RELEASE_KEYSTORE" --ks-key-alias bandwatch --ks-pass env:RELEASE_KEYSTORE_PASSWORD)
 
-# The old key may hand over installed data, and nothing else. Rollback stays off, so an APK signed
-# with the public key can never replace a copy signed with the private one.
+# The old key may hand over installed data and permissions, and nothing else. Android refuses the
+# update without the permission capability, because androidx.core makes the app define its own
+# signature permission (DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION). Rollback stays off, so an APK
+# signed with the public key can never replace a copy signed with the private one.
 "$apksigner" rotate --out "$work/lineage" \
   --old-signer "${old_key[@]}" \
-  --set-installed-data true --set-shared-uid false --set-permission false \
+  --set-installed-data true --set-shared-uid false --set-permission true \
   --set-rollback false --set-auth false \
   --new-signer "${new_key[@]}"
 

@@ -352,8 +352,7 @@ fun DashboardScreen(
             onChangeIconMode = onChangeIconMode,
             onChangeRefreshInterval = onChangeRefreshInterval,
             onToggleKeepScreenOn = onToggleKeepScreenOn,
-            onTogglePrivacyMode = onTogglePrivacyMode,
-            onCopyText = onCopyText
+            onTogglePrivacyMode = onTogglePrivacyMode
         )
     }
 
@@ -1313,8 +1312,7 @@ private fun SettingsBottomSheet(
     onChangeIconMode: (StatusBarIconMode) -> Unit,
     onChangeRefreshInterval: (Int) -> Unit,
     onToggleKeepScreenOn: (Boolean) -> Unit,
-    onTogglePrivacyMode: (Boolean) -> Unit,
-    onCopyText: (String, String, String) -> Unit
+    onTogglePrivacyMode: (Boolean) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -1366,46 +1364,6 @@ private fun SettingsBottomSheet(
                         checkedTrackColor = RfColors.LegacyPurple
                     )
                 )
-            }
-
-            // Carrier widths Android reports without root (experimental, varies by phone)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Carrier Widths (Experimental)",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = RfColors.TextPrimary
-                    )
-                    Text(
-                        text = carrierWidthsSummary ?: "Not reported by this phone right now",
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = if (carrierWidthsSummary != null) RfColors.SaBright else RfColors.TextMuted
-                    )
-                    Text(
-                        text = "Reported by Android without band names. May hold the peak instead of dropping live.",
-                        fontSize = 12.sp,
-                        color = RfColors.TextSecondary
-                    )
-                }
-                if (carrierWidthsSummary != null) {
-                    Spacer(modifier = Modifier.width(12.dp))
-                    OutlinedButton(
-                        onClick = {
-                            onCopyText("Carrier widths", carrierWidthsSummary, "Copied carrier widths")
-                        },
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, RfColors.Hairline),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(text = "Copy", fontSize = 11.sp, color = RfColors.TextSecondary)
-                    }
-                }
             }
 
             // Status bar notification
@@ -1577,6 +1535,14 @@ private fun SettingsBottomSheet(
                             color = RfColors.TextMuted,
                             lineHeight = 15.sp
                         )
+                        if (carrierWidthsSummary != null) {
+                            Text(
+                                text = "Android reports $carrierWidthsSummary. This is often just the LTE anchor, not your full bandwidth.",
+                                fontSize = 10.sp,
+                                color = RfColors.TextMuted,
+                                lineHeight = 13.sp
+                            )
+                        }
                     }
                 }
             }
