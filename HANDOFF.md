@@ -29,7 +29,7 @@
    - Hides `PCI`, `TAC`, `eNB`/`gNB`, `Cell ID`/`GCI`/`NCI`, `TA distance`, neighbor PCIs, and personal saved **Tower Labels / Notes** (e.g. `"Home Site"`).
    - Keep the bottom **`County Spectrum`**, **`CellMapper`**, **`Copy GPS`**, and generic **`Tower Note`** buttons visible in Privacy Mode.
 4. **County Spectrum Rules:**
-   - **700 MHz is split by LTE band** (12/17, 13, 14, 29) with `TxSpectrumRepository.split700MHz`. Band 14 is FirstNet's nationwide license (`WQQE234`), shown under AT&T and left out of totals.
+   - **700 MHz is split by LTE band** (12/17, 13, 14, 29) with `TxSpectrumRepository.split700MHz`. Band 14 is FirstNet's nationwide license (`WQQE234`), shown under AT&T. It counts toward AT&T in the default "Using it" view and toward FirstNet in "License holder".
    - **CellMapper appears once**, as the bottom button. Do not add it back to the carrier cards.
    - **Zero hardcoded national spectrum estimates** and **never show `"X ACTIVE NOW"`** or highlight active bands in County Spectrum (CA combos cannot be read consistently).
    - **Downlink-only main band rows:** Never show upload MHz (`5×5`, `11+11`) on the main band row — display downlink MHz (`5 MHz`, `18 MHz`, `11 MHz`, or `UL only` for uplink-only blocks) and put the full DL + UL paired split inside a **tap-to-expand drill-down**.

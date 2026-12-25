@@ -332,12 +332,12 @@ object TxSpectrumRepository {
                 name = name,
                 pop2000 = pop2000,
                 bands = bandsMap,
-                low = parseDoubleMap(cMap["low"]),
+                low = parseDoubleMap(cMap["low"]).plusMhz("FirstNet", FIRSTNET_MHZ),
                 mid = parseDoubleMap(cMap["mid"]),
-                total = parseDoubleMap(cMap["total"]),
-                lowOp = parseDoubleMap(cMap["low_op"]),
+                total = parseDoubleMap(cMap["total"]).plusMhz("FirstNet", FIRSTNET_MHZ),
+                lowOp = parseDoubleMap(cMap["low_op"]).plusMhz("AT&T", FIRSTNET_MHZ),
                 midOp = parseDoubleMap(cMap["mid_op"]),
-                totalOp = parseDoubleMap(cMap["total_op"])
+                totalOp = parseDoubleMap(cMap["total_op"]).plusMhz("AT&T", FIRSTNET_MHZ)
             )
             counties.add(county)
             byFips[fips] = county
@@ -441,17 +441,23 @@ object TxSpectrumRepository {
         return out
     }
 
+    /** Band 14, both directions. The bundled Texas totals leave it out, so it is added when loading. */
+    private const val FIRSTNET_MHZ = 20.0
+
+    private fun Map<String, Double>.plusMhz(who: String, mhz: Double): Map<String, Double> =
+        this + (who to (this[who] ?: 0.0) + mhz)
+
     /** First Responder Network Authority, nationwide 10+10 MHz license WQQE234. AT&T runs the network. */
     private val firstNetHolder = TxHolder(
         who = "AT&T",
         dl = 10.0,
         ul = 10.0,
-        eff = 0.0,
+        eff = FIRSTNET_MHZ,
         blocks = "FirstNet",
         names = listOf("First Responder Network Authority (WQQE234)"),
         partial = false,
         sharedWith = emptyList(),
-        note = "Licensed to FirstNet, run by AT&T. Not in totals."
+        note = "Licensed to FirstNet, used by AT&T"
     )
 
     /**

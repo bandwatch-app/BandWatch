@@ -1624,7 +1624,7 @@ private fun TxAccuracyNotesCard(ulsDate: String) {
                 "Licensed is not deployed — holding spectrum in a county does not mean a carrier operates it on nearby towers.",
                 "Sub-6 summary totals count both directions using effective MHz (split where channels are shared). mmWave is shown but excluded from totals.",
                 "2.5 GHz BRS/EBS is approximate (estimated from 35-mile GSA circles plus county/BTA fill-in).",
-                "Band 14 is licensed to FirstNet nationwide and run by AT&T. It is shown but not counted in totals. 700 MHz guard bands and Tribal 2.5 GHz licenses are excluded.",
+                "Band 14 is licensed to FirstNet nationwide and used by AT&T, so it counts toward AT&T unless you switch to License holder. 700 MHz guard bands and Tribal 2.5 GHz licenses are excluded.",
                 "Carrier grouping uses a curated name list; unconfirmed holders (such as Spectrum Business Trust 2025-1) appear under their FCC licensee name.",
                 "Missing blocks show \"No active license found\" where FCC records have real gaps rather than zero coverage. Population figures are from the 2000 Census."
             )

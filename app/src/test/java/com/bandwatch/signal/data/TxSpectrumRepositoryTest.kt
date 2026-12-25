@@ -55,7 +55,7 @@ class TxSpectrumRepositoryTest {
 
         val att14 = subBands["Band 14"]!!["AT&T"]!!
         assertEquals(10.0, att14.dl, 0.01)
-        assertEquals(0.0, att14.eff, 0.01)
+        assertEquals(20.0, att14.eff, 0.01)
 
         val att29 = subBands["Band 29 (downlink only)"]!!["AT&T"]!!
         assertEquals(6.0, att29.dl, 0.01)
@@ -86,10 +86,14 @@ class TxSpectrumRepositoryTest {
 
         // Sub-6 totals counted for company using it (default)
         assertEquals(417.9, harris.mhzFor("T-Mobile", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR), 0.05)
-        assertEquals(315.0, harris.mhzFor("AT&T", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR), 0.05)
+        // AT&T: 315 MHz of its own licenses plus 20 MHz of FirstNet Band 14, which its customers use
+        assertEquals(335.0, harris.mhzFor("AT&T", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR), 0.05)
+        assertEquals(85.0, harris.mhzFor("AT&T", TxBandGroup.LOW, TxLeaseAttribution.OPERATOR), 0.05)
         assertEquals(297.0, harris.mhzFor("Verizon", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR), 0.05)
 
         // Sub-6 totals change when switched to license holder
+        assertEquals(315.0, harris.mhzFor("AT&T", TxBandGroup.ALL, TxLeaseAttribution.HOLDER), 0.05)
+        assertEquals(20.0, harris.mhzFor("FirstNet", TxBandGroup.LOW, TxLeaseAttribution.HOLDER), 0.05)
         assertEquals(339.9, harris.mhzFor("T-Mobile", TxBandGroup.ALL, TxLeaseAttribution.HOLDER), 0.05)
         assertEquals(62.0, harris.mhzFor("T-Mobile", TxBandGroup.LOW, TxLeaseAttribution.OPERATOR), 0.05)
         assertEquals(52.0, harris.mhzFor("T-Mobile", TxBandGroup.LOW, TxLeaseAttribution.HOLDER), 0.05)
