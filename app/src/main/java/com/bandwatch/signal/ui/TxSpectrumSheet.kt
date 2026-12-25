@@ -70,6 +70,7 @@ import com.bandwatch.signal.data.TxLeaseAttribution
 import com.bandwatch.signal.data.TxMapShadeMode
 import com.bandwatch.signal.data.TxSpectrumDataset
 import com.bandwatch.signal.data.TxSpectrumRepository
+import com.bandwatch.signal.data.TxSubBand
 import com.bandwatch.signal.data.UsCountyEntry
 import com.bandwatch.signal.ui.theme.RfColors
 import java.util.Locale
@@ -1294,6 +1295,13 @@ private fun TxBandCard(
     bandData: TxBandData?
 ) {
     val holders = bandData?.holders.orEmpty()
+    val subBands = remember(bandMeta.key, holders) {
+        if (bandMeta.key == "700") {
+            TxSpectrumRepository.split700MHz(holders)
+        } else {
+            listOf(TxSubBand(label = "", holders = holders))
+        }
+    }
     val leases = bandData?.leases.orEmpty()
     val isApprox = bandData?.approx == true
     val bandSubTag = when {
@@ -1348,13 +1356,25 @@ private fun TxBandCard(
                 )
             } else {
                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    holders.forEachIndexed { idx, holder ->
-                        TxHolderRow(holder = holder, tdd = bandMeta.tdd)
-                        if (idx < holders.lastIndex) {
-                            HorizontalDivider(
-                                color = RfColors.Hairline.copy(alpha = 0.6f),
-                                thickness = 0.75.dp
+                    subBands.forEach { subBand ->
+                        if (subBand.label.isNotEmpty()) {
+                            Text(
+                                text = subBand.label,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                color = RfColors.NsaCyan,
+                                modifier = Modifier.padding(top = 8.dp)
                             )
+                        }
+                        subBand.holders.forEachIndexed { idx, holder ->
+                            TxHolderRow(holder = holder, tdd = bandMeta.tdd)
+                            if (idx < subBand.holders.lastIndex || subBand !== subBands.last()) {
+                                HorizontalDivider(
+                                    color = RfColors.Hairline.copy(alpha = 0.6f),
+                                    thickness = 0.75.dp
+                                )
+                            }
                         }
                     }
                 }
@@ -1476,6 +1496,14 @@ private fun TxHolderRow(
                 add("Shared channels with ${holder.sharedWith.joinToString(", ")}")
             }
         }
+        holder.note?.let { note ->
+            Text(
+                text = note,
+                fontSize = 10.sp,
+                color = RfColors.TextSecondary,
+                modifier = Modifier.padding(start = 13.dp)
+            )
+        }
         if (notes.isNotEmpty()) {
             Text(
                 text = notes.joinToString(" • "),
@@ -1596,7 +1624,7 @@ private fun TxAccuracyNotesCard(ulsDate: String) {
                 "Licensed is not deployed — holding spectrum in a county does not mean a carrier operates it on nearby towers.",
                 "Sub-6 summary totals count both directions using effective MHz (split where channels are shared). mmWave is shown but excluded from totals.",
                 "2.5 GHz BRS/EBS is approximate (estimated from 35-mile GSA circles plus county/BTA fill-in).",
-                "Excluded: FirstNet public-safety 700 MHz (Band 14), 700 MHz guard bands, and Tribal 2.5 GHz licenses.",
+                "Band 14 is licensed to FirstNet nationwide and run by AT&T. It is shown but not counted in totals. 700 MHz guard bands and Tribal 2.5 GHz licenses are excluded.",
                 "Carrier grouping uses a curated name list; unconfirmed holders (such as Spectrum Business Trust 2025-1) appear under their FCC licensee name.",
                 "Missing blocks show \"No active license found\" where FCC records have real gaps rather than zero coverage. Population figures are from the 2000 Census."
             )

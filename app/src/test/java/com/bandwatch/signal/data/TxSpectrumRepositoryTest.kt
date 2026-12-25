@@ -39,6 +39,44 @@ class TxSpectrumRepositoryTest {
     }
 
     @Test
+    fun splits700MHzIntoLteBands() {
+        val subBands = TxSpectrumRepository.split700MHz(dataset.countiesByFips["48201"]!!.bands["700"]!!.holders)
+            .associate { it.label to it.holders.associateBy { holder -> holder.who } }
+
+        val att12 = subBands["Band 12 / 17"]!!["AT&T"]!!
+        assertEquals(12.0, att12.dl, 0.01)
+        assertEquals(12.0, att12.ul, 0.01)
+        assertEquals("B, C", att12.blocks)
+        assertEquals("Fits a 10 MHz LTE channel", att12.note)
+        assertEquals(6.0, subBands["Band 12 / 17"]!!["T-Mobile"]!!.dl, 0.01)
+
+        assertEquals(setOf("Verizon"), subBands["Band 13"]!!.keys)
+        assertEquals(11.0, subBands["Band 13"]!!["Verizon"]!!.dl, 0.01)
+
+        val att14 = subBands["Band 14"]!!["AT&T"]!!
+        assertEquals(10.0, att14.dl, 0.01)
+        assertEquals(0.0, att14.eff, 0.01)
+
+        val att29 = subBands["Band 29 (downlink only)"]!!["AT&T"]!!
+        assertEquals(6.0, att29.dl, 0.01)
+        assertEquals(0.0, att29.ul, 0.01)
+        assertEquals("D", att29.blocks)
+    }
+
+    @Test
+    fun split700MHzKeepsEveryLicensedMegahertzInAllCounties() {
+        dataset.counties.forEach { county ->
+            val holders = county.bands["700"]!!.holders
+            val split = TxSpectrumRepository.split700MHz(holders)
+                .filter { it.label != "Band 14" }
+                .flatMap { it.holders }
+            assertEquals(county.name, holders.sumOf { it.dl }, split.sumOf { it.dl }, 0.01)
+            assertEquals(county.name, holders.sumOf { it.ul }, split.sumOf { it.ul }, 0.01)
+            assertEquals(county.name, holders.sumOf { it.eff }, split.sumOf { it.eff }, 0.01)
+        }
+    }
+
+    @Test
     fun harrisCountyMatchesRequiredVerificationFigures() {
         val harris = dataset.countiesByFips["48201"]
         assertNotNull(harris)

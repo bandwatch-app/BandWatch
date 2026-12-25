@@ -110,13 +110,8 @@ class MainActivity : ComponentActivity() {
                     },
                     onLoadFccSpectrum = { viewModel.loadFccSpectrum() },
                     onSelectSpectrumCounty = { entry -> viewModel.selectSpectrumCounty(entry) },
-                    onOpenCellMapper = { cell, preselectCarrier ->
-                        TowerLookupHelper.openCellMapper(
-                            context = this,
-                            snapshot = snapshot,
-                            cell = cell ?: snapshot.primaryCell ?: snapshot.preferredStatusCell,
-                            preselectCarrier = preselectCarrier
-                        )
+                    onOpenCellMapper = {
+                        TowerLookupHelper.openCellMapper(context = this, snapshot = snapshot)
                     },
                     onOpenExternalUrl = { url ->
                         TowerLookupHelper.openUrl(this, url)

@@ -42,7 +42,17 @@ data class TxHolder(
     val blocks: String,
     val names: List<String>,
     val partial: Boolean,
-    val sharedWith: List<String>
+    val sharedWith: List<String>,
+    /** Licensed frequency ranges in MHz, uplink and downlink together. */
+    val freq: List<ClosedFloatingPointRange<Double>> = emptyList(),
+    /** Short plain-language note shown under the row. */
+    val note: String? = null
+)
+
+/** One LTE/NR band inside a wider FCC band, such as Band 12 inside 700 MHz. */
+data class TxSubBand(
+    val label: String,
+    val holders: List<TxHolder>
 )
 
 data class TxLease(
@@ -291,7 +301,11 @@ object TxSpectrumRepository {
                             blocks = hMap["blocks"]?.toString().orEmpty(),
                             names = (hMap["names"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList(),
                             partial = hMap["partial"] as? Boolean ?: false,
-                            sharedWith = (hMap["shared_with"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
+                            sharedWith = (hMap["shared_with"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList(),
+                            freq = (hMap["freq"] as? List<*>)?.mapNotNull { range ->
+                                val ends = (range as? List<*>)?.mapNotNull { (it as? Number)?.toDouble() }
+                                if (ends?.size == 2) ends[0]..ends[1] else null
+                            } ?: emptyList()
                         )
                     } ?: emptyList()
 
@@ -425,6 +439,60 @@ object TxSpectrumRepository {
             out[key] = value
         }
         return out
+    }
+
+    /** First Responder Network Authority, nationwide 10+10 MHz license WQQE234. AT&T runs the network. */
+    private val firstNetHolder = TxHolder(
+        who = "AT&T",
+        dl = 10.0,
+        ul = 10.0,
+        eff = 0.0,
+        blocks = "FirstNet",
+        names = listOf("First Responder Network Authority (WQQE234)"),
+        partial = false,
+        sharedWith = emptyList(),
+        note = "Licensed to FirstNet, run by AT&T. Not in totals."
+    )
+
+    /**
+     * Splits 700 MHz holdings into the LTE bands they belong to, using the licensed frequencies.
+     * A holder's FCC blocks can span bands: AT&T's B and C blocks are Band 12, its D block is Band 29.
+     */
+    fun split700MHz(holders: List<TxHolder>): List<TxSubBand> {
+        fun part(
+            downlink: ClosedFloatingPointRange<Double>,
+            uplink: ClosedFloatingPointRange<Double>?,
+            blockNames: Set<String>
+        ): List<TxHolder> = holders.mapNotNull { holder ->
+            val dl = holder.overlapMhz(downlink)
+            val ul = uplink?.let { holder.overlapMhz(it) } ?: 0.0
+            if (dl <= 0.001 && ul <= 0.001) return@mapNotNull null
+            val share = (dl + ul) / (holder.dl + holder.ul)
+            holder.copy(
+                dl = dl,
+                ul = ul,
+                eff = holder.eff * share,
+                blocks = holder.blocks.split(",").map { it.trim() }.filter { it in blockNames }.joinToString(", "),
+                note = lteChannelNote(dl)
+            )
+        }.sortedByDescending { it.dl }
+
+        return listOf(
+            TxSubBand("Band 12 / 17", part(728.0..746.0, 698.0..716.0, setOf("A", "B", "C"))),
+            TxSubBand("Band 13", part(746.0..757.0, 776.0..787.0, setOf("C"))),
+            TxSubBand("Band 14", listOf(firstNetHolder)),
+            TxSubBand("Band 29 (downlink only)", part(716.0..728.0, null, setOf("D", "E")))
+        ).filter { it.holders.isNotEmpty() }
+    }
+
+    private fun TxHolder.overlapMhz(range: ClosedFloatingPointRange<Double>): Double =
+        freq.sumOf { (minOf(it.endInclusive, range.endInclusive) - maxOf(it.start, range.start)).coerceAtLeast(0.0) }
+
+    /** 700 MHz blocks are 6 or 11 MHz wide, but LTE channels only come in 5 and 10 MHz here. */
+    private fun lteChannelNote(licensedMhz: Double): String? = when {
+        abs(licensedMhz - 6.0) < 0.01 -> "Fits a 5 MHz LTE channel"
+        abs(licensedMhz - 11.0) < 0.01 || abs(licensedMhz - 12.0) < 0.01 -> "Fits a 10 MHz LTE channel"
+        else -> null
     }
 
     /**
