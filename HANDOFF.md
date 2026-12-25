@@ -4,7 +4,7 @@
 
 ## Current Release
 - **App:** BandWatch (`com.bandwatch.signal`)
-- **Version:** `v2.5.2` (`versionCode = 20`)
+- **Version:** `v2.6.0` (`versionCode = 21`)
 - **Stack:** Kotlin 2.0.21, AGP 8.6.1, Gradle 8.8, Jetpack Compose BOM `2024.10.01`, `minSdk = 29`, `compileSdk = 35`, `targetSdk = 35`.
 - **Target GitHub Repo:** `https://github.com/bandwatch-app/BandWatch`. Keep personal details, employer names and private links out of this repo.
 
@@ -12,6 +12,9 @@
 1. **Pure AMOLED Minimalist UI (`#000000`):**
    - Clean, high-contrast typography without cluttered cards or wasted vertical space.
    - Flat typographic top status ribbon (no glowing/boxed pills on non-interactive tags like `5G NSA` or `EN-DC`, and **no `• HH:mm:ss` timestamp** on the right side).
+   - **Carrier and PLMN** sit at the right end of the status ribbon, not under the app name.
+   - **Mode is only `5G SA` or `5G NSA`.** Do not bring back `SA+` / `NSA+`.
+   - **Driving Mode and Tower Log** (`DriveModeScreen.kt`, `TowerLogScreen.kt`, `TowerLogStore.kt`): a tap saves at once, then adds GPS if a fix less than 30 seconds old arrives. `ScreensTest` draws the screens to `app/build/screens`.
    - **No iOS Field Test metadata block:** User explicitly rejected `RAT`, `Network Capabilities`, duplicate `PLMN`, `Bundle`, and `Bundle Version` rows—do not re-add them.
    - **No signal history chart** and **no persistent status-bar toggle banner** on the main screen (top-right bell icon toggles the status bar monitor).
    - **5-bar RF spectrum logo** (`ic_bandwatch_mark.xml` / `ic_launcher_foreground.xml`) — do not use a heartbeat/EKG waveform or a SignalCheck Pro-like cell tower icon.
@@ -73,7 +76,7 @@ gradle testDebugUnitTest assembleDebug --no-daemon --console=plain
 - **Old debug key:** `app/debug.keystore` is public. Every release up to `v2.4.0` used it, so it stays only to prove key rotation and to sign debug builds. Never publish an APK signed with it alone.
 - **Debug builds:** they install beside the real app as `BandWatch Test` (`com.bandwatch.signal.debug`).
 - **GitHub Releases:**
-  1. Push a `v*` tag (e.g., `git tag v2.5.2 && git push origin v2.5.2`). `release-apk.yml` runs the unit tests and puts the unsigned APK on the `release-build` branch.
+  1. Push a `v*` tag (e.g., `git tag v2.6.0 && git push origin v2.6.0`). `release-apk.yml` runs the unit tests and puts the unsigned APK on the `release-build` branch.
   2. Sign it: `RELEASE_SIGNING_KEY="$(cat bandwatch-signing-key.txt)" tools/sign_release.sh BandWatch-unsigned.apk BandWatch.apk` (needs `apksigner`, `zipalign` and `keytool`).
   3. Push `BandWatch.apk` and `source-commit.txt` to the `signed-release` branch (use `git add -f`, since APKs are ignored).
   4. The owner runs the **Publish Release** workflow, which checks the signature and creates the GitHub Release.

@@ -26,9 +26,9 @@ enum class ConnectionMode(
     val isStandalone: Boolean
 ) {
     NR_SA_PLUS(
-        badge = "5G SA+",
+        badge = "5G SA",
         title = "5G Standalone (NR-CA / Wideband)",
-        statusBarTag = "SA+",
+        statusBarTag = "SA",
         is5G = true,
         isStandalone = true
     ),
@@ -40,9 +40,9 @@ enum class ConnectionMode(
         isStandalone = true
     ),
     NR_NSA_PLUS(
-        badge = "5G NSA+",
+        badge = "5G NSA",
         title = "5G Non-Standalone (Mid-band / mmWave)",
-        statusBarTag = "NSA+",
+        statusBarTag = "NSA",
         is5G = true,
         isStandalone = false
     ),

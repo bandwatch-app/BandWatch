@@ -10,6 +10,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -107,6 +109,10 @@ fun DashboardScreen(
     settings: AppSettings,
     fccSpectrumState: FccSpectrumUiState,
     towerNotes: Map<String, TowerNote>,
+    towerLogCount: Int,
+    onLogTower: () -> Unit,
+    onOpenDriveMode: () -> Unit,
+    onOpenTowerLog: () -> Unit,
     onRequestPermissions: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onRefreshNow: () -> Unit,
@@ -156,28 +162,13 @@ fun DashboardScreen(
                             tint = modeAccentColor(snapshot.mode),
                             modifier = Modifier.size(23.dp)
                         )
-                        Column {
-                            Text(
-                                text = "BandWatch",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = RfColors.TextPrimary,
-                                maxLines = 1
-                            )
-                            val carrierSubtitle = buildString {
-                                append(snapshot.operatorName)
-                                snapshot.plmn?.let { append(" • $it") }
-                                if (snapshot.isRoaming) append(" • ROAM")
-                            }
-                            Text(
-                                text = carrierSubtitle,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = RfColors.TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = "BandWatch",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = RfColors.TextPrimary,
+                            maxLines = 1
+                        )
                     }
                 },
                 actions = {
@@ -318,6 +309,10 @@ fun DashboardScreen(
                 item(key = "rf_tools_bar") {
                     HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
                     RfLookupToolsRow(
+                        towerLogCount = towerLogCount,
+                        onLogTower = onLogTower,
+                        onOpenDriveMode = onOpenDriveMode,
+                        onOpenTowerLog = onOpenTowerLog,
                         activeTowerLabel = if (settings.privacyMode) null else activeTowerNote?.name,
                         onOpenCountySpectrum = {
                             showFccSpectrumSheet = true
@@ -388,6 +383,7 @@ fun DashboardScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatusModeRibbon(snapshot: CellularSnapshot) {
     val accent = modeAccentColor(snapshot.mode)
@@ -432,19 +428,37 @@ private fun StatusModeRibbon(snapshot: CellularSnapshot) {
         }
     }
 
-    Row(
+    val carrierText = buildString {
+        append(snapshot.operatorName)
+        snapshot.plmn?.let { append(" • $it") }
+        if (snapshot.isRoaming) append(" • ROAM")
+    }
+
+    // The carrier sits at the end of the line, and drops to its own line when both don't fit.
+    FlowRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 6.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
             text = statusText,
             fontFamily = FontFamily.Monospace,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.padding(end = 12.dp)
         )
+        if (snapshot.hasRequiredPermissions) {
+            Text(
+                text = carrierText,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                color = RfColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -1238,7 +1252,7 @@ private fun LocationDisabledBanner(onOpenLocationSettings: () -> Unit) {
     }
 }
 
-private fun buildDisplayOrderedCells(snapshot: CellularSnapshot): List<CellSnapshot> {
+internal fun buildDisplayOrderedCells(snapshot: CellularSnapshot): List<CellSnapshot> {
     val cells = snapshot.activeServingCells
     if (cells.size <= 1) return cells
     val nrCells = cells.filter { it.tech == NetworkTech.NR }
@@ -1246,7 +1260,7 @@ private fun buildDisplayOrderedCells(snapshot: CellularSnapshot): List<CellSnaps
     return nrCells + nonNrCells
 }
 
-private fun carrierRoleTag(
+internal fun carrierRoleTag(
     cell: CellSnapshot,
     snapshot: CellularSnapshot,
     isNsa: Boolean
@@ -1544,6 +1558,10 @@ private fun SettingsBottomSheet(
 
 @Composable
 private fun RfLookupToolsRow(
+    towerLogCount: Int,
+    onLogTower: () -> Unit,
+    onOpenDriveMode: () -> Unit,
+    onOpenTowerLog: () -> Unit,
     activeTowerLabel: String?,
     onOpenCountySpectrum: () -> Unit,
     onOpenCellMapper: () -> Unit,
@@ -1681,6 +1699,54 @@ private fun RfLookupToolsRow(
                 )
             }
         }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            TextToolButton("Driving Mode", RfColors.TextPrimary, onOpenDriveMode, Modifier.weight(1f))
+            TextToolButton("Tower Log ($towerLogCount)", RfColors.TextPrimary, onOpenTowerLog, Modifier.weight(1f))
+        }
+
+        Button(
+            onClick = onLogTower,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = RfColors.LteAmber,
+                contentColor = RfColors.Background
+            ),
+            contentPadding = PaddingValues(vertical = 14.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Star,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = "Log Tower", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun TextToolButton(text: String, color: Color, onClick: () -> Unit, modifier: Modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, RfColors.Border),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = RfColors.Surface, contentColor = color),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -2284,7 +2350,7 @@ private fun AboutInfoRow(label: String, value: String) {
     }
 }
 
-private fun modeAccentColor(mode: ConnectionMode): Color = when (mode) {
+internal fun modeAccentColor(mode: ConnectionMode): Color = when (mode) {
     ConnectionMode.NR_SA, ConnectionMode.NR_SA_PLUS -> RfColors.SaEmerald
     ConnectionMode.NR_NSA, ConnectionMode.NR_NSA_PLUS -> RfColors.NsaCyan
     ConnectionMode.LTE, ConnectionMode.LTE_ADV -> RfColors.LteAmber
@@ -2300,7 +2366,7 @@ private fun techAccentColor(tech: NetworkTech): Color = when (tech) {
     NetworkTech.UNKNOWN -> RfColors.TextSecondary
 }
 
-private fun qualityColor(quality: SignalQuality): Color = when (quality) {
+internal fun qualityColor(quality: SignalQuality): Color = when (quality) {
     SignalQuality.EXCELLENT -> RfColors.Excellent
     SignalQuality.GOOD -> RfColors.Good
     SignalQuality.FAIR -> RfColors.Fair
