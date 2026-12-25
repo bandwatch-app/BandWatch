@@ -43,6 +43,9 @@ jobs:
           fi
 
       - name: Publish dataset to fcc-data branch
+        env:
+          # Runs from other branches publish a preview, so the app never reads untested data.
+          DATA_BRANCH: ${{ github.ref_name == 'main' && 'fcc-data' || 'fcc-data-preview' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -56,4 +59,4 @@ jobs:
           EOF
           git add counties README.md
           git commit -m "Update FCC ULS county spectrum holdings ($(date -u +%Y-%m-%d))"
-          git push --force origin HEAD:refs/heads/fcc-data
+          git push --force origin HEAD:refs/heads/"$DATA_BRANCH"
