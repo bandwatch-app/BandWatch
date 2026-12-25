@@ -1,0 +1,68 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle circular precision RF dial ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1A2C3D"
+        android:strokeWidth="1.5"
+        android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z" />
+
+    <!-- Subtle top carrier arc -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeAlpha="0.35"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M34,33 A27,27 0 0,1 74,33" />
+
+    <!-- Bar 1 (Low-band left — muted cyan) -->
+    <path
+        android:fillColor="#38BDF8"
+        android:fillAlpha="0.48"
+        android:pathData="M30,56 A3.2,3.2 0 0,1 36.4,56 L36.4,71 A3.2,3.2 0 0,1 30,71 Z" />
+
+    <!-- Bar 2 (Mid-band left — bright cyan) -->
+    <path
+        android:fillColor="#38BDF8"
+        android:fillAlpha="0.85"
+        android:pathData="M40.4,46 A3.2,3.2 0 0,1 46.8,46 L46.8,71 A3.2,3.2 0 0,1 40.4,71 Z" />
+
+    <!-- Bar 3 (Primary wideband carrier — vivid emerald-to-cyan gradient) -->
+    <path android:pathData="M50.8,34 A3.2,3.2 0 0,1 57.2,34 L57.2,71 A3.2,3.2 0 0,1 50.8,71 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="54"
+                android:startY="34"
+                android:endX="54"
+                android:endY="71"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#34D399" />
+                <item android:offset="1.0" android:color="#38BDF8" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Bar 4 (Secondary CA carrier — bright emerald) -->
+    <path
+        android:fillColor="#10B981"
+        android:fillAlpha="0.9"
+        android:pathData="M61.2,41 A3.2,3.2 0 0,1 67.6,41 L67.6,71 A3.2,3.2 0 0,1 61.2,71 Z" />
+
+    <!-- Bar 5 (High-band right — subtle amber/gold) -->
+    <path
+        android:fillColor="#F59E0B"
+        android:fillAlpha="0.72"
+        android:pathData="M71.6,51 A3.2,3.2 0 0,1 78.0,51 L78.0,71 A3.2,3.2 0 0,1 71.6,71 Z" />
+
+    <!-- Precision baseline floor -->
+    <path
+        android:fillColor="#38BDF8"
+        android:fillAlpha="0.35"
+        android:pathData="M29,76.5 L79,76.5 A1.5,1.5 0 0,1 79,79.5 L29,79.5 A1.5,1.5 0 0,1 29,76.5 Z" />
+</vector>

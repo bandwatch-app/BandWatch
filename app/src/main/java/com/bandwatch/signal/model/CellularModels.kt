@@ -1,0 +1,298 @@
+package com.bandwatch.signal.model
+
+import java.util.Locale
+
+enum class NetworkTech(val shortLabel: String) {
+    NR("5G NR"),
+    LTE("4G LTE"),
+    WCDMA("3G UMTS"),
+    GSM("2G GSM"),
+    UNKNOWN("Unknown")
+}
+
+enum class DuplexMode(val label: String) {
+    FDD("FDD"),
+    TDD("TDD"),
+    SDL("SDL"),
+    SUL("SUL"),
+    UNKNOWN("")
+}
+
+enum class ConnectionMode(
+    val badge: String,
+    val title: String,
+    val statusBarTag: String,
+    val is5G: Boolean,
+    val isStandalone: Boolean
+) {
+    NR_SA_PLUS(
+        badge = "5G SA+",
+        title = "5G Standalone (NR-CA / Wideband)",
+        statusBarTag = "SA+",
+        is5G = true,
+        isStandalone = true
+    ),
+    NR_SA(
+        badge = "5G SA",
+        title = "5G Standalone",
+        statusBarTag = "SA",
+        is5G = true,
+        isStandalone = true
+    ),
+    NR_NSA_PLUS(
+        badge = "5G NSA+",
+        title = "5G Non-Standalone (Mid-band / mmWave)",
+        statusBarTag = "NSA+",
+        is5G = true,
+        isStandalone = false
+    ),
+    NR_NSA(
+        badge = "5G NSA",
+        title = "5G Non-Standalone (EN-DC)",
+        statusBarTag = "NSA",
+        is5G = true,
+        isStandalone = false
+    ),
+    LTE_ADV(
+        badge = "4G LTE+",
+        title = "4G LTE-Advanced (Carrier Aggregation)",
+        statusBarTag = "LTE+",
+        is5G = false,
+        isStandalone = false
+    ),
+    LTE(
+        badge = "4G LTE",
+        title = "4G LTE",
+        statusBarTag = "LTE",
+        is5G = false,
+        isStandalone = false
+    ),
+    UMTS_3G(
+        badge = "3G",
+        title = "3G HSPA / UMTS",
+        statusBarTag = "3G",
+        is5G = false,
+        isStandalone = false
+    ),
+    GSM_2G(
+        badge = "2G",
+        title = "2G GSM / EDGE",
+        statusBarTag = "2G",
+        is5G = false,
+        isStandalone = false
+    ),
+    NO_SERVICE(
+        badge = "NO SVC",
+        title = "No Cellular Service",
+        statusBarTag = "--",
+        is5G = false,
+        isStandalone = false
+    ),
+    UNKNOWN(
+        badge = "SCAN",
+        title = "Scanning Cellular Radio",
+        statusBarTag = "...",
+        is5G = false,
+        isStandalone = false
+    )
+}
+
+enum class CellConnectionRole(val label: String) {
+    PRIMARY_SERVING("Primary Serving"),
+    SECONDARY_SERVING("Secondary Serving"),
+    NEIGHBOR("Neighbor")
+}
+
+enum class SignalQuality(val label: String) {
+    EXCELLENT("Excellent"),
+    GOOD("Good"),
+    FAIR("Fair"),
+    POOR("Poor"),
+    UNKNOWN("N/A")
+}
+
+data class BandInfo(
+    val number: Int,
+    val label: String,
+    val commonName: String,
+    val duplex: DuplexMode,
+    val frequencyMhz: Double? = null,
+    val fromModemApi: Boolean = false
+)
+
+data class CellSnapshot(
+    val tech: NetworkTech,
+    val role: CellConnectionRole,
+    val isRegistered: Boolean,
+    val band: BandInfo? = null,
+    val reportedBands: List<BandInfo> = emptyList(),
+    val channelNumber: Int? = null,
+    val frequencyMhz: Double? = null,
+    val bandwidthKhz: Int? = null,
+    val pci: Int? = null,
+    val cellId: Long? = null,
+    val enbId: Int? = null,
+    val sectorId: Int? = null,
+    val gnbId24: Long? = null,
+    val tac: Int? = null,
+    val plmn: String? = null,
+    val rsrpDbm: Int? = null,
+    val rsrqDb: Int? = null,
+    val sinrDb: Int? = null,
+    val rssiDbm: Int? = null,
+    val cqi: Int? = null,
+    val timingAdvance: Int? = null,
+    val signalLevel: Int = 0
+) {
+    val primarySignalDbm: Int?
+        get() = rsrpDbm ?: rssiDbm
+
+    val bandSummary: String
+        get() = when {
+            reportedBands.size > 1 -> reportedBands.joinToString("+") { it.label }
+            band != null -> band.label
+            else -> tech.shortLabel
+        }
+
+    val channelLabel: String
+        get() = when (tech) {
+            NetworkTech.NR -> "NR-ARFCN"
+            NetworkTech.LTE -> "EARFCN"
+            NetworkTech.WCDMA -> "UARFCN"
+            NetworkTech.GSM -> "ARFCN"
+            NetworkTech.UNKNOWN -> "Channel"
+        }
+
+    val bandwidthMhzFormatted: String?
+        get() {
+            val khz = bandwidthKhz ?: return null
+            if (khz <= 0) return null
+            val mhz = khz / 1000.0
+            return if (mhz % 1.0 == 0.0) "${mhz.toInt()} MHz" else String.format("%.1f MHz", mhz)
+        }
+}
+
+data class SimSlotInfo(
+    val subscriptionId: Int,
+    val slotIndex: Int,
+    val displayName: String,
+    val carrierName: String,
+    val isDefaultData: Boolean
+)
+
+data class CellularSnapshot(
+    val timestampMs: Long = System.currentTimeMillis(),
+    val simSlots: List<SimSlotInfo> = emptyList(),
+    val activeSubId: Int = -1,
+    val isAutoSimMode: Boolean = true,
+    val operatorName: String = "Unknown Carrier",
+    val plmn: String? = null,
+    val isRoaming: Boolean = false,
+    val mode: ConnectionMode = ConnectionMode.UNKNOWN,
+    val modeReason: String = "Waiting for cellular telemetry...",
+    val dataNetworkTypeName: String = "UNKNOWN",
+    val overrideNetworkTypeName: String = "NONE",
+    val primaryCell: CellSnapshot? = null,
+    val secondaryCells: List<CellSnapshot> = emptyList(),
+    val neighborCells: List<CellSnapshot> = emptyList(),
+    /** Downlink widths from ServiceState, one per carrier. Android may hold the peak for the current cell. */
+    val carrierBandwidthsKhz: List<Int> = emptyList(),
+    val fallbackSignalDbm: Int? = null,
+    val hasRequiredPermissions: Boolean = false,
+    val locationServicesEnabled: Boolean = true,
+    val modemHidNrCellInNsa: Boolean = false,
+    val siteTypeBadge: String? = null,
+    val siteTypeDetail: String? = null
+) {
+    val secondaryCell: CellSnapshot?
+        get() = secondaryCells.firstOrNull()
+
+    val activeServingCells: List<CellSnapshot>
+        get() = buildList {
+            primaryCell?.let { add(it) }
+            addAll(secondaryCells)
+        }
+
+    /** Example: "20 + 20 + 100 MHz (3 carriers, 140 MHz total)". Null when Android reports nothing. */
+    val carrierWidthsSummary: String?
+        get() {
+            if (carrierBandwidthsKhz.isEmpty()) return null
+            fun mhz(khz: Int): String =
+                if (khz % 1000 == 0) "${khz / 1000}" else String.format(Locale.US, "%.1f", khz / 1000.0)
+            val widths = carrierBandwidthsKhz.joinToString(" + ") { mhz(it) }
+            val count = carrierBandwidthsKhz.size
+            if (count == 1) return "$widths MHz (1 carrier)"
+            return "$widths MHz ($count carriers, ${mhz(carrierBandwidthsKhz.sum())} MHz total)"
+        }
+
+    val isCarrierAggregationActive: Boolean
+        get() = secondaryCells.isNotEmpty() ||
+            (primaryCell?.reportedBands?.size ?: 0) > 1 ||
+            mode == ConnectionMode.LTE_ADV ||
+            mode == ConnectionMode.NR_NSA ||
+            mode == ConnectionMode.NR_NSA_PLUS ||
+            mode == ConnectionMode.NR_SA_PLUS
+
+    val caBadgeLabel: String?
+        get() {
+            val bands = activeServingCells.map { it.bandSummary }.distinct()
+            val hasMultiCell = secondaryCells.isNotEmpty()
+            return when {
+                mode.is5G && !mode.isStandalone && hasMultiCell ->
+                    if (secondaryCells.size > 1) "EN-DC • ${activeServingCells.size}CC" else "EN-DC • ${bands.joinToString(" + ")}"
+                mode.is5G && !mode.isStandalone ->
+                    "EN-DC"
+                mode == ConnectionMode.NR_SA_PLUS && hasMultiCell ->
+                    "NR-CA (${activeServingCells.size}CC)"
+                mode == ConnectionMode.NR_SA_PLUS ->
+                    "NR-CA"
+                hasMultiCell ->
+                    "CA (${activeServingCells.size}CC)"
+                mode == ConnectionMode.LTE_ADV ->
+                    "LTE CA"
+                (primaryCell?.reportedBands?.size ?: 0) > 1 ->
+                    "CA"
+                else -> null
+            }
+        }
+
+    val preferredStatusCell: CellSnapshot?
+        get() = when {
+            primaryCell?.tech == NetworkTech.NR -> primaryCell
+            else -> secondaryCells.firstOrNull { it.tech == NetworkTech.NR }
+                ?: primaryCell
+                ?: secondaryCells.firstOrNull()
+        }
+
+    val displaySignalDbm: Int?
+        get() = preferredStatusCell?.primarySignalDbm
+            ?: primaryCell?.primarySignalDbm
+            ?: secondaryCell?.primarySignalDbm
+            ?: fallbackSignalDbm
+
+    val combinedBandText: String
+        get() {
+            val all = activeServingCells.map { it.bandSummary }
+            return when {
+                all.size > 1 -> all.joinToString(" + ")
+                all.size == 1 && modemHidNrCellInNsa -> "${all.first()} + 5G NR"
+                all.size == 1 -> all.first()
+                else -> mode.badge
+            }
+        }
+}
+
+enum class StatusBarIconMode(val label: String, val description: String) {
+    BAND_DBM("Band + dBm", "Shows 5G band & RSRP (e.g. n77 / -107), or LTE band & RSRP"),
+    DBM("Signal (dBm)", "Shows 5G NR RSRP when active, else LTE RSRP (e.g. -107)"),
+    BAND("Band Only", "Shows single active band (prefers 5G NR like n77, else LTE like B66)"),
+    MODE("5G/4G Mode", "Shows SA, NSA, or LTE")
+}
+
+data class AppSettings(
+    val notificationEnabled: Boolean = false,
+    val statusBarIconMode: StatusBarIconMode = StatusBarIconMode.BAND_DBM,
+    val refreshIntervalSeconds: Int = 2,
+    val keepScreenOn: Boolean = false,
+    val privacyMode: Boolean = false
+)

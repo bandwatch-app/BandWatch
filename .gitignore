@@ -1,0 +1,22 @@
+# Gradle & Android build outputs
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Built APKs (published via GitHub Releases, not tracked in source tree)
+*.apk
+*.aab
+*.ap_
+
+# Python / FCC pipeline temp workdir
+tools/.fcc_work/
+__pycache__/
+*.pyc
+.DS_Store
+.kotlin/

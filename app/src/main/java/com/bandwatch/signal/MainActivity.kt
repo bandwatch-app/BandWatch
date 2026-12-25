@@ -1,0 +1,187 @@
+package com.bandwatch.signal
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bandwatch.signal.service.SignalMonitorService
+import com.bandwatch.signal.ui.DashboardScreen
+import com.bandwatch.signal.ui.MainViewModel
+import com.bandwatch.signal.ui.theme.BandWatchTheme
+import com.bandwatch.signal.util.TowerLookupHelper
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: MainViewModel by viewModels()
+
+    private val app: BandWatchApp
+        get() = application as BandWatchApp
+
+    private var pendingEnableNotificationAfterPermission = false
+
+    private val corePermissionsLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        app.cellularRepository.refreshNow()
+        if (app.cellularRepository.hasRequiredPermissions()) {
+            // Re-acquire to ensure telephony callbacks register right after permissions are granted
+            app.cellularRepository.release()
+            app.cellularRepository.acquire()
+            if (pendingEnableNotificationAfterPermission || app.settingsStore.settings.value.notificationEnabled) {
+                pendingEnableNotificationAfterPermission = false
+                enableNotificationWithPermissionCheck()
+            }
+        }
+    }
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setNotificationEnabled(true)
+        } else {
+            viewModel.setNotificationEnabled(false)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
+
+        setContent {
+            BandWatchTheme {
+                val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
+                val settings by viewModel.settings.collectAsStateWithLifecycle()
+                val fccSpectrumState by viewModel.fccSpectrumState.collectAsStateWithLifecycle()
+                val towerNotes by viewModel.towerNotes.collectAsStateWithLifecycle()
+
+                LaunchedEffect(settings.keepScreenOn) {
+                    if (settings.keepScreenOn) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
+
+                DashboardScreen(
+                    snapshot = snapshot,
+                    settings = settings,
+                    fccSpectrumState = fccSpectrumState,
+                    towerNotes = towerNotes,
+                    onRequestPermissions = { requestCorePermissions() },
+                    onOpenLocationSettings = {
+                        startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    },
+                    onRefreshNow = { viewModel.refreshNow() },
+                    onSelectSim = { subId -> viewModel.selectSim(subId) },
+                    onSelectAutoSim = { viewModel.selectAutoDataSim() },
+                    onToggleNotification = { enabled ->
+                        if (enabled) {
+                            enableNotificationWithPermissionCheck()
+                        } else {
+                            viewModel.setNotificationEnabled(false)
+                        }
+                    },
+                    onChangeIconMode = { mode -> viewModel.setStatusBarIconMode(mode) },
+                    onChangeRefreshInterval = { sec -> viewModel.setRefreshIntervalSeconds(sec) },
+                    onToggleKeepScreenOn = { keepOn -> viewModel.setKeepScreenOn(keepOn) },
+                    onTogglePrivacyMode = { enabled -> viewModel.setPrivacyMode(enabled) },
+                    onSaveTowerNote = { identity, name, note ->
+                        viewModel.saveTowerNote(identity, name, note)
+                    },
+                    onDeleteTowerNote = { siteKey ->
+                        viewModel.deleteTowerNote(siteKey)
+                    },
+                    onLoadFccSpectrum = { viewModel.loadFccSpectrum() },
+                    onSelectSpectrumCounty = { entry -> viewModel.selectSpectrumCounty(entry) },
+                    onOpenCellMapper = { cell, preselectCarrier ->
+                        TowerLookupHelper.openCellMapper(
+                            context = this,
+                            snapshot = snapshot,
+                            cell = cell ?: snapshot.primaryCell ?: snapshot.preferredStatusCell,
+                            preselectCarrier = preselectCarrier
+                        )
+                    },
+                    onOpenExternalUrl = { url ->
+                        TowerLookupHelper.openUrl(this, url)
+                    },
+                    onCopyText = { label, value, toast ->
+                        TowerLookupHelper.copyText(this, label, value, toast)
+                    }
+                )
+            }
+        }
+
+        if (!app.cellularRepository.hasRequiredPermissions()) {
+            requestCorePermissions()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.cellularRepository.acquire()
+        if (app.settingsStore.settings.value.notificationEnabled &&
+            app.cellularRepository.hasRequiredPermissions()
+        ) {
+            if (!SignalMonitorService.isRunning) {
+                SignalMonitorService.start(this)
+            }
+        } else {
+            SignalMonitorService.clearOrphanedNotification(this)
+        }
+    }
+
+    override fun onStop() {
+        app.cellularRepository.release()
+        super.onStop()
+    }
+
+    private fun requestCorePermissions() {
+        val perms = buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            add(Manifest.permission.READ_PHONE_STATE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        corePermissionsLauncher.launch(perms.toTypedArray())
+    }
+
+    private fun enableNotificationWithPermissionCheck() {
+        if (!app.cellularRepository.hasRequiredPermissions()) {
+            pendingEnableNotificationAfterPermission = true
+            requestCorePermissions()
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val notifGranted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!notifGranted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
+        }
+
+        viewModel.setNotificationEnabled(true)
+    }
+}

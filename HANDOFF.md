@@ -1,0 +1,66 @@
+# BandWatch — Engineering & AI Handoff Context
+
+> **For the next AI assistant (Antigravity / Claude / etc.):** Read this file first so you have the full project history, user preferences, design constraints, and exact setup without asking the user to repeat themselves.
+
+## Current Release
+- **App:** BandWatch (`com.bandwatch.signal`)
+- **Version:** `v2.5.0` (`versionCode = 18`)
+- **Stack:** Kotlin 2.0.21, AGP 8.6.1, Gradle 8.8, Jetpack Compose BOM `2024.10.01`, `minSdk = 29`, `compileSdk = 35`, `targetSdk = 35`.
+- **Target GitHub Repo:** `https://github.com/bandwatch-app/BandWatch`. Keep personal details, employer names and private links out of this repo.
+
+## User Design Preferences & Strict Constraints (Do NOT Regress)
+1. **Pure AMOLED Minimalist UI (`#000000`):**
+   - Clean, high-contrast typography without cluttered cards or wasted vertical space.
+   - Flat typographic top status ribbon (no glowing/boxed pills on non-interactive tags like `5G NSA` or `EN-DC`, and **no `• HH:mm:ss` timestamp** on the right side).
+   - **No iOS Field Test metadata block:** User explicitly rejected `RAT`, `Network Capabilities`, duplicate `PLMN`, `Bundle`, and `Bundle Version` rows—do not re-add them.
+   - **No signal history chart** and **no persistent status-bar toggle banner** on the main screen (top-right bell icon toggles the status bar monitor).
+   - **5-bar RF spectrum logo** (`ic_bandwatch_mark.xml` / `ic_launcher_foreground.xml`) — do not use a heartbeat/EKG waveform or a SignalCheck Pro-like cell tower icon.
+2. **Signal & Band Display Rules:**
+   - **Calibrated RSRP bars:** `>= -85` = 4, `>= -98` = 3, `>= -108` = 2, `>= -115` = 1, **`< -115` = 0 bars** (cell-edge).
+   - **RSRQ / SINR** stay tucked inside the tap-to-expand carrier drawer (not cluttering the main hero card).
+   - **Frequency-aware band labels (`RfBandLookup.kt`):**
+     - `n77` in `3450–3550 MHz` → **`3.45 GHz DoD`**
+     - `n77` in `3700–3980 MHz` → **`3.7 GHz C-Band`**
+     - `n41` → **`2.5 GHz EBS / BRS`**
+   - **AT&T / Cricket site badge:** Keep `CarrierSiteClassifier.kt` showing `ATT iDAS`, `ATT SC`, etc. on AT&T/Cricket (`310-410` / `313-100`).
+   - **Status bar monitor (`SignalMonitorService.kt`):** Must completely remove the notification (`stopForeground(STOP_FOREGROUND_REMOVE)` + `cancel(NOTIFICATION_ID)`) when toggled OFF, and throttle updates cleanly so the icon never freezes on Samsung.
+3. **Privacy Mode:**
+   - Toggle lives inside **Settings** (no top-bar eye icon, no `"PRIVATE"` badge on screen).
+   - Hides `PCI`, `TAC`, `eNB`/`gNB`, `Cell ID`/`GCI`/`NCI`, `TA distance`, neighbor PCIs, and personal saved **Tower Labels / Notes** (e.g. `"Home Site"`).
+   - Keep the bottom **`County Spectrum`**, **`CellMapper`**, **`Copy GPS`**, and generic **`Tower Note`** buttons visible in Privacy Mode.
+4. **County Spectrum Rules:**
+   - **Zero hardcoded national spectrum estimates** and **never show `"X ACTIVE NOW"`** or highlight active bands in County Spectrum (CA combos cannot be read consistently).
+   - **Downlink-only main band rows:** Never show upload MHz (`5×5`, `11+11`) on the main band row — display downlink MHz (`5 MHz`, `18 MHz`, `11 MHz`, or `UL only` for uplink-only blocks) and put the full DL + UL paired split inside a **tap-to-expand drill-down**.
+   - **All 3,247 U.S. counties supported:** Unified county + major-city search (`app/src/main/assets/us_county_index.tsv.gz`, 21 KB) + automatic GPS detection works nationwide across all 56 states/territories (`fcc_counties/{stateFips}.json.gz` + live `fcc-data` branch).
+   - **Texas enhanced view (254 counties):** Uses the high-accuracy bundled dataset `app/src/main/assets/spectrum_tx.json.gz` (from `band-watch-spectrum-export`, `tools/tx_spectrum/`) with partition handling, shared-channel `eff` MHz, lease attribution toggle (`Using it` default vs `License holder`), 2.5 GHz GSA estimation, and a native Compose Texas choropleth map that starts **collapsed** (`Show Map`).
+   - **Android AAPT2 `.gz` asset gotcha (Solved in `v2.3.6`):** `aapt2` automatically decompresses `.gz` files in `assets/` and strips the `.gz` suffix inside the APK (`assets/spectrum_tx.json`, `assets/us_county_index.tsv`, `assets/fcc_counties/*.json`). Always open bundled assets via `FccSpectrumRepository.openAssetText(context, basePath)` (which tries `basePath` then `$basePath.gz` and auto-detects gzip magic bytes).
+5. **No Shizuku (removed in `v2.5.0`):**
+   - It needed a restart after every reboot and relied on Android debug text with no stable format. Do not re-add it without the user's say-so.
+   - Settings shows `ServiceState.getCellBandwidths()` as an experimental carrier-width readout. It has no band names and may hold its peak for the current cell, so keep it off the main screen until it is proven on real phones.
+6. **Dual-SIM cells:** `TelephonyManager.getAllCellInfo()` can return every SIM's cells. Use the per-SIM callbacks, and pass any `allCellInfo` result through `SimCellSelector.cellsForSim()`.
+
+## Key Files
+- `app/src/main/java/com/bandwatch/signal/ui/DashboardScreen.kt` — Main UI, carrier hero cards, Settings sheet, County Spectrum sheet.
+- `app/src/main/java/com/bandwatch/signal/data/CellularMonitorRepository.kt` — Telephony callbacks, auto active-data SIM switching, cell polling.
+- `app/src/main/java/com/bandwatch/signal/rf/RfBandLookup.kt` — 3GPP LTE/NR lookups, frequency-aware DoD/C-Band/EBS labels, calibrated RSRP bars.
+- `app/src/main/java/com/bandwatch/signal/rf/NetworkModeResolver.kt` — 5G SA/NSA/EN-DC mode resolver.
+- `app/src/main/java/com/bandwatch/signal/rf/CarrierSiteClassifier.kt` — AT&T/Cricket small cell & iDAS heuristic classifier.
+- `app/src/main/java/com/bandwatch/signal/data/SimCellSelector.kt` — Picks the SIM to monitor and filters cells to it.
+- `app/src/main/java/com/bandwatch/signal/service/SignalMonitorService.kt` & `StatusBarIconRenderer.kt` — Foreground status bar icon service.
+- `app/src/main/java/com/bandwatch/signal/data/FccSpectrumRepository.kt` — FCC Census Area API + `fcc-data` / bundled gzipped county JSON reader.
+- `tools/build_fcc_county_spectrum.py` & `.github/workflows/fcc-spectrum-weekly.yml` — Weekly FCC ULS county dataset builder.
+- `app/src/main/assets/fcc_counties/*.json.gz` — Bundled real FCC ULS county spectrum holdings (56 files, 776 KB).
+
+## Build & Test Command
+```bash
+gradle testDebugUnitTest assembleDebug --no-daemon --console=plain
+```
+*(Note: `settings.gradle.kts` puts Google's Maven Central mirror first to avoid Maven Central 429s; use preinstalled `gradle` rather than `gradle wrapper`.)*
+
+## Release Workflow
+- **Pull requests:** `.github/workflows/pr-build.yml` runs the unit tests and uploads a test APK for each pull request.
+- **Release signing:** `tools/sign_release.sh` signs releases with a private key held only by the owner. The key reaches GitHub Actions through the `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD` secrets (alias `bandwatch`). Never commit it. If it is lost, installed copies can no longer be updated.
+- **Old debug key:** `app/debug.keystore` is public. Every release up to `v2.4.0` used it, so it stays only to prove key rotation and to sign debug builds. Never publish an APK signed with it alone.
+- **Debug builds:** they install beside the real app as `BandWatch Test` (`com.bandwatch.signal.debug`).
+- **GitHub Releases (automated):** Push a `v*` tag (e.g., `git tag v2.3.4 && git push origin v2.3.4`) or dispatch `.github/workflows/release-apk.yml` to run unit tests, build and sign `BandWatch.apk`, and publish the public GitHub Release automatically.
+- **FCC Weekly Data:** `.github/workflows/fcc-spectrum-weekly.yml` publishes per-county FCC ULS JSON files to the `fcc-data` branch every Monday (and via manual dispatch). `tools/check_fcc_output.py` blocks publishing if counties, states or carriers are missing.

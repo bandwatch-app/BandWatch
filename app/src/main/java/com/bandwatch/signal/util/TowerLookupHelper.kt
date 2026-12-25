@@ -1,0 +1,223 @@
+package com.bandwatch.signal.util
+
+import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
+import android.net.Uri
+import android.widget.Toast
+import android.os.Build
+import android.os.CancellationSignal
+import androidx.core.content.ContextCompat
+import com.bandwatch.signal.model.CellSnapshot
+import com.bandwatch.signal.model.CellularSnapshot
+import com.bandwatch.signal.model.NetworkTech
+import java.util.Locale
+
+data class GeoPoint(
+    val latitude: Double,
+    val longitude: Double
+)
+
+data class GeoFix(
+    val latitude: Double,
+    val longitude: Double,
+    val accuracyMeters: Float? = null,
+    val provider: String? = null,
+    val timestampMs: Long = System.currentTimeMillis()
+) {
+    val coordinatesText: String
+        get() = TowerLookupHelper.formatCoordinates(latitude, longitude)
+
+    val googleMapsUrl: String
+        get() = TowerLookupHelper.buildGoogleMapsUrl(latitude, longitude)
+}
+
+object TowerLookupHelper {
+
+    fun formatCoordinates(latitude: Double, longitude: Double): String =
+        String.format(Locale.US, "%.6f, %.6f", latitude, longitude)
+
+    fun buildGoogleMapsUrl(latitude: Double, longitude: Double): String =
+        String.format(Locale.US, "https://maps.google.com/?q=%.6f,%.6f", latitude, longitude)
+
+    @SuppressLint("MissingPermission")
+    fun getBestLastKnownGeoFix(context: Context): GeoFix? {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+        val providers = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(LocationManager.FUSED_PROVIDER)
+            }
+            add(LocationManager.GPS_PROVIDER)
+            add(LocationManager.NETWORK_PROVIDER)
+            add(LocationManager.PASSIVE_PROVIDER)
+        }
+        var best: Location? = null
+        for (provider in providers) {
+            val loc = runCatching { lm.getLastKnownLocation(provider) }.getOrNull() ?: continue
+            if (best == null || loc.time > best.time) {
+                best = loc
+            }
+        }
+        return best?.toGeoFix()
+    }
+
+    @SuppressLint("MissingPermission")
+    fun getBestLastKnownLocation(context: Context): GeoPoint? {
+        return getBestLastKnownGeoFix(context)?.let { GeoPoint(it.latitude, it.longitude) }
+    }
+
+    /**
+     * Requests a fresh single GPS fix (API 30+) while also providing an immediate fallback
+     * to the best cached location so Copy GPS returns accurate coordinates without hanging.
+     */
+    @SuppressLint("MissingPermission")
+    fun requestFreshGeoFix(context: Context, onResult: (GeoFix?) -> Unit) {
+        val fallback = getBestLastKnownGeoFix(context)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            onResult(fallback)
+            return
+        }
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (lm == null) {
+            onResult(fallback)
+            return
+        }
+        val provider = when {
+            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) -> LocationManager.FUSED_PROVIDER
+            lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+            else -> {
+                onResult(fallback)
+                return
+            }
+        }
+        runCatching {
+            val cancelSignal = CancellationSignal()
+            lm.getCurrentLocation(
+                provider,
+                cancelSignal,
+                ContextCompat.getMainExecutor(context)
+            ) { loc ->
+                onResult(loc?.toGeoFix() ?: fallback)
+            }
+        }.onFailure {
+            onResult(fallback)
+        }
+    }
+
+    private fun Location.toGeoFix(): GeoFix = GeoFix(
+        latitude = latitude,
+        longitude = longitude,
+        accuracyMeters = if (hasAccuracy()) accuracy else null,
+        provider = provider,
+        timestampMs = time
+    )
+
+    /**
+     * Builds a clean CellMapper browser URL pre-centered on GPS coordinates and carrier MCC/MNC
+     * when available, or falls back to the plain CellMapper map so the user can pick manually.
+     */
+    fun buildCellMapperUrl(
+        plmn: String?,
+        tech: NetworkTech?,
+        location: GeoPoint?,
+        preselectCarrier: Boolean = true
+    ): String {
+        val params = mutableListOf<String>()
+        if (preselectCarrier && !plmn.isNullOrBlank()) {
+            val parts = plmn.split("-")
+            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+                params.add("MCC=${parts[0]}")
+                params.add("MNC=${parts[1]}")
+            }
+        }
+        if (preselectCarrier && tech != null) {
+            val typeParam = when (tech) {
+                NetworkTech.NR -> "NR"
+                NetworkTech.LTE -> "LTE"
+                NetworkTech.WCDMA -> "UMTS"
+                NetworkTech.GSM -> "GSM"
+                NetworkTech.UNKNOWN -> null
+            }
+            if (typeParam != null) {
+                params.add("type=$typeParam")
+            }
+        }
+        if (location != null) {
+            params.add(String.format(Locale.US, "latitude=%.6f", location.latitude))
+            params.add(String.format(Locale.US, "longitude=%.6f", location.longitude))
+            params.add("zoom=15")
+        }
+        return if (params.isEmpty()) {
+            "https://www.cellmapper.net/map"
+        } else {
+            "https://www.cellmapper.net/map?${params.joinToString("&")}"
+        }
+    }
+
+    /**
+     * Copies the active cell's eNB (LTE) or gNB (NR) ID to the clipboard if available and opens
+     * CellMapper in the user's browser.
+     */
+    fun openCellMapper(
+        context: Context,
+        snapshot: CellularSnapshot,
+        cell: CellSnapshot? = snapshot.primaryCell ?: snapshot.preferredStatusCell,
+        preselectCarrier: Boolean = true
+    ) {
+        val idToCopy: Pair<String, String>? = when {
+            cell?.tech == NetworkTech.LTE && cell.enbId != null -> "eNB" to cell.enbId.toString()
+            cell?.tech == NetworkTech.NR && cell.gnbId24 != null -> "gNB" to cell.gnbId24.toString()
+            snapshot.primaryCell?.enbId != null -> "eNB" to snapshot.primaryCell.enbId.toString()
+            snapshot.primaryCell?.gnbId24 != null -> "gNB" to snapshot.primaryCell.gnbId24.toString()
+            else -> null
+        }
+
+        if (idToCopy != null) {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("BandWatch ${idToCopy.first}", idToCopy.second))
+            Toast.makeText(
+                context,
+                "Copied ${idToCopy.first} ${idToCopy.second} — paste in CellMapper search",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
+        val loc = getBestLastKnownLocation(context)
+        val effectivePlmn = cell?.plmn ?: snapshot.plmn
+        val effectiveTech = when {
+            cell?.tech == NetworkTech.NR && cell.gnbId24 == null && snapshot.primaryCell?.tech == NetworkTech.LTE ->
+                NetworkTech.LTE
+            else -> cell?.tech
+        }
+        val url = buildCellMapperUrl(
+            plmn = effectivePlmn,
+            tech = effectiveTech,
+            location = loc,
+            preselectCarrier = preselectCarrier
+        )
+        openUrl(context, url)
+    }
+
+    fun copyText(context: Context, label: String, value: String, toastMessage: String) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(label, value))
+        Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
+    }
+
+    fun openUrl(context: Context, url: String) {
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }.onFailure {
+            Toast.makeText(context, "Could not open browser", Toast.LENGTH_SHORT).show()
+        }
+    }
+}

@@ -1,0 +1,59 @@
+name: Build FCC ULS County Spectrum Data
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Runs every Monday at 10:00 UTC after FCC's Sunday weekly ULS bulk snapshot
+    - cron: "0 10 * * 1"
+
+permissions:
+  contents: write
+
+jobs:
+  build-fcc-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Excel crosswalk parsers
+        run: pip install --quiet openpyxl xlrd
+
+      - name: Build county-by-county FCC ULS spectrum dataset
+        run: python3 tools/build_fcc_county_spectrum.py /tmp/fcc-out/counties
+
+      - name: Verify generated output
+        run: |
+          ls -lh /tmp/fcc-out/counties/meta.json
+          cat /tmp/fcc-out/counties/meta.json
+          ls /tmp/fcc-out/counties/*.json | wc -l
+
+      - name: Refuse to publish incomplete data
+        run: |
+          if git fetch --depth=1 origin fcc-data; then
+            git show FETCH_HEAD:counties/meta.json > /tmp/fcc-previous-meta.json
+            python3 tools/check_fcc_output.py /tmp/fcc-out/counties --previous /tmp/fcc-previous-meta.json
+          else
+            python3 tools/check_fcc_output.py /tmp/fcc-out/counties
+          fi
+
+      - name: Publish dataset to fcc-data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan fcc-data-tmp
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p counties
+          cp -r /tmp/fcc-out/counties/* counties/
+          cat <<'EOF' > README.md
+          # BandWatch FCC ULS County Spectrum Dataset
+          Auto-generated weekly from official FCC Universal Licensing System (ULS) public bulk license databases.
+          EOF
+          git add counties README.md
+          git commit -m "Update FCC ULS county spectrum holdings ($(date -u +%Y-%m-%d))"
+          git push --force origin HEAD:refs/heads/fcc-data

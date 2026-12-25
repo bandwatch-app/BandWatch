@@ -1,0 +1,214 @@
+package com.bandwatch.signal.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.BeforeClass
+import org.junit.Test
+import java.io.File
+
+class TxSpectrumRepositoryTest {
+
+    companion object {
+        private lateinit var dataset: TxSpectrumDataset
+
+        @JvmStatic
+        @BeforeClass
+        fun loadBundledAsset() {
+            val candidates = listOf(
+                File("src/main/assets/spectrum_tx.json.gz"),
+                File("app/src/main/assets/spectrum_tx.json.gz")
+            )
+            val assetFile = candidates.firstOrNull { it.exists() }
+                ?: error("Could not locate bundled spectrum_tx.json.gz from ${File(".").absolutePath}")
+            dataset = assetFile.inputStream().use { TxSpectrumRepository.parseGzipStream(it) }
+                ?: error("Failed to parse spectrum_tx.json.gz")
+        }
+    }
+
+    @Test
+    fun datasetLoadsAll254TexasCountiesAndOutlines() {
+        assertEquals("2026-11-15", dataset.ulsDate)
+        assertEquals(12, dataset.bands.size)
+        assertEquals(254, dataset.counties.size)
+        assertEquals(254, dataset.outlines.size)
+        assertEquals("600", dataset.bands.first().key)
+        assertEquals("mmw", dataset.bands.last().key)
+    }
+
+    @Test
+    fun harrisCountyMatchesRequiredVerificationFigures() {
+        val harris = dataset.countiesByFips["48201"]
+        assertNotNull(harris)
+        harris!!
+        assertEquals("Harris", harris.name)
+        assertEquals(3400578, harris.pop2000)
+
+        // Sub-6 totals counted for company using it (default)
+        assertEquals(417.9, harris.mhzFor("T-Mobile", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR), 0.05)
+        assertEquals(315.0, harris.mhzFor("AT&T", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR), 0.05)
+        assertEquals(297.0, harris.mhzFor("Verizon", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR), 0.05)
+
+        // Sub-6 totals change when switched to license holder
+        assertEquals(339.9, harris.mhzFor("T-Mobile", TxBandGroup.ALL, TxLeaseAttribution.HOLDER), 0.05)
+        assertEquals(62.0, harris.mhzFor("T-Mobile", TxBandGroup.LOW, TxLeaseAttribution.OPERATOR), 0.05)
+        assertEquals(52.0, harris.mhzFor("T-Mobile", TxBandGroup.LOW, TxLeaseAttribution.HOLDER), 0.05)
+
+        // 600 MHz: T-Mobile 20x20, AT&T 5x5, Comcast 5x5 (leased to T-Mobile), Bluewater 5x5
+        val band600 = harris.bands["600"]!!
+        val h600 = band600.holders.associateBy { it.who }
+        assertEquals("20×20", TxSpectrumRepository.formatBandwidth(h600["T-Mobile"]!!.dl, h600["T-Mobile"]!!.ul, tdd = false))
+        assertEquals("5×5", TxSpectrumRepository.formatBandwidth(h600["AT&T"]!!.dl, h600["AT&T"]!!.ul, tdd = false))
+        assertEquals("5×5", TxSpectrumRepository.formatBandwidth(h600["Comcast"]!!.dl, h600["Comcast"]!!.ul, tdd = false))
+        assertEquals("5×5", TxSpectrumRepository.formatBandwidth(h600["Bluewater Wireless II, L.P."]!!.dl, h600["Bluewater Wireless II, L.P."]!!.ul, tdd = false))
+        assertTrue(band600.leases.any { it.to == "T-Mobile" && "Comcast" in it.from && it.dl == 5.0 && it.ul == 5.0 })
+
+        // 700 MHz: AT&T 18 down + 12 up, EchoStar 6 down only
+        val band700 = harris.bands["700"]!!
+        val h700 = band700.holders.associateBy { it.who }
+        assertEquals("18 down + 12 up", TxSpectrumRepository.formatBandwidth(h700["AT&T"]!!.dl, h700["AT&T"]!!.ul, tdd = false))
+        assertEquals("11×11", TxSpectrumRepository.formatBandwidth(h700["Verizon"]!!.dl, h700["Verizon"]!!.ul, tdd = false))
+        assertEquals("6 down only", TxSpectrumRepository.formatBandwidth(h700["EchoStar"]!!.dl, h700["EchoStar"]!!.ul, tdd = false))
+
+        // 850 MHz: Verizon 12.5x12.5, AT&T 12.5x12.5
+        val band850 = harris.bands["850"]!!
+        val h850 = band850.holders.associateBy { it.who }
+        assertEquals("12.5×12.5", TxSpectrumRepository.formatBandwidth(h850["Verizon"]!!.dl, h850["Verizon"]!!.ul, tdd = false))
+        assertEquals("12.5×12.5", TxSpectrumRepository.formatBandwidth(h850["AT&T"]!!.dl, h850["AT&T"]!!.ul, tdd = false))
+
+        // 2.5 GHz marked approx
+        assertTrue(harris.bands["25"]!!.approx)
+        assertFalse(band600.approx)
+    }
+
+    @Test
+    fun pointInPolygonResolvesMajorTexasCountiesAndRejectsOutOfState() {
+        assertEquals("48201", dataset.findCountyAt(-95.3698f, 29.7604f)?.fips) // Houston -> Harris
+        assertEquals("48453", dataset.findCountyAt(-97.7431f, 30.2672f)?.fips) // Austin -> Travis
+        assertEquals("48113", dataset.findCountyAt(-96.7970f, 32.7767f)?.fips) // Dallas -> Dallas
+        assertNull(dataset.findCountyAt(-118.2437f, 34.0522f)) // Los Angeles -> null
+    }
+
+    @Test
+    fun mapOpacityAndNearTieRulesFollowSpecification() {
+        assertEquals(0f, TxSpectrumRepository.singleCarrierOpacity(0.0, 400.0), 0.0001f)
+        assertEquals(0.15f, TxSpectrumRepository.singleCarrierOpacity(0.0001, 400.0), 0.001f)
+        assertEquals(0.95f, TxSpectrumRepository.singleCarrierOpacity(400.0, 400.0), 0.0001f)
+        assertEquals(0.55f, TxSpectrumRepository.singleCarrierOpacity(200.0, 400.0), 0.0001f)
+
+        assertEquals("100 MHz", TxSpectrumRepository.formatBandwidth(100.0, 0.0, tdd = true))
+        assertEquals("10×10", TxSpectrumRepository.formatBandwidth(10.0, 10.0, tdd = false))
+        assertEquals("18 down + 12 up", TxSpectrumRepository.formatBandwidth(18.0, 12.0, tdd = false))
+        assertEquals("6 down only", TxSpectrumRepository.formatBandwidth(6.0, 0.0, tdd = false))
+        assertEquals("15 up only", TxSpectrumRepository.formatBandwidth(0.0, 15.0, tdd = false))
+    }
+
+    @Test
+    fun leaseSwitchChangesCountyLeadersAndCarrierMaxes() {
+        val maxTmOp = dataset.maxCarrierMhz("T-Mobile", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR)
+        val maxTmHolder = dataset.maxCarrierMhz("T-Mobile", TxBandGroup.ALL, TxLeaseAttribution.HOLDER)
+        assertTrue(maxTmOp > maxTmHolder)
+
+        val harris = dataset.countiesByFips["48201"]!!
+        val leaderOp = harris.leaderFor(TxBandGroup.ALL, TxLeaseAttribution.OPERATOR)!!
+        assertEquals("T-Mobile", leaderOp.who)
+        assertFalse(leaderOp.isNearTie)
+    }
+
+    @Test
+    fun downlinkOnlyFormatterHidesUploadMhzAndDrilldownPreservesFullSplit() {
+        // AT&T 600 MHz (5x5): main row shows "5 MHz" (not "5×5"), drill-down shows full pair
+        assertEquals("5 MHz", TxSpectrumRepository.formatDownlinkBandwidth(5.0, 5.0, tdd = false))
+        assertEquals(
+            "Paired FDD: 5 MHz DL + 5 MHz UL (5×5)",
+            TxSpectrumRepository.formatDuplexDrilldown(5.0, 5.0, tdd = false)
+        )
+
+        // AT&T 700 MHz (18 down + 12 up): main row shows "18 MHz"
+        assertEquals("18 MHz", TxSpectrumRepository.formatDownlinkBandwidth(18.0, 12.0, tdd = false))
+        assertEquals(
+            "Asymmetric FDD: 18 MHz DL + 12 MHz UL",
+            TxSpectrumRepository.formatDuplexDrilldown(18.0, 12.0, tdd = false)
+        )
+
+        // Uplink-only AWS-3 block: main row shows "UL only", drill-down shows 15 MHz UL
+        assertEquals("UL only", TxSpectrumRepository.formatDownlinkBandwidth(0.0, 15.0, tdd = false))
+        assertEquals(
+            "Uplink only: 15 MHz UL",
+            TxSpectrumRepository.formatDuplexDrilldown(0.0, 15.0, tdd = false)
+        )
+
+        // TDD band
+        assertEquals("160 MHz", TxSpectrumRepository.formatDownlinkBandwidth(160.0, 0.0, tdd = true))
+        assertEquals(
+            "TDD (shared DL/UL): 160 MHz",
+            TxSpectrumRepository.formatDuplexDrilldown(160.0, 0.0, tdd = true)
+        )
+
+        // Non-TX FCC paired labels strip "+UL" for main row and preserve drill-down
+        val (dl, detail) = FccSpectrumRepository.formatDownlinkAndDetail("11+11 MHz", "FDD", 22.0)
+        assertEquals("11 MHz", dl)
+        assertEquals("Paired FDD: 11 MHz DL + 11 MHz UL (11×11, 22 MHz total)", detail)
+    }
+
+    @Test
+    fun nationwideUsCountyIndexAndNonTexasBundledStatesWork() {
+        val indexCandidates = listOf(
+            File("src/main/assets/us_county_index.tsv.gz"),
+            File("app/src/main/assets/us_county_index.tsv.gz")
+        )
+        val indexFile = indexCandidates.firstOrNull { it.exists() }
+            ?: error("Could not locate us_county_index.tsv.gz")
+        val index = indexFile.inputStream().use { FccSpectrumRepository.parseUsCountyIndexStream(it) }
+        assertEquals(3247, index.size)
+        assertTrue(index.any { it.fips == "48201" && it.stateCode == "TX" })
+        assertTrue(index.any { it.fips == "06037" && it.stateCode == "CA" })
+        assertTrue(index.any { it.fips == "17031" && it.stateCode == "IL" })
+        assertTrue(index.any { it.fips == "36061" && it.stateCode == "NY" })
+
+        // Verify real non-TX state file (California 06.json.gz -> Los Angeles County 06037)
+        val caCandidates = listOf(
+            File("src/main/assets/fcc_counties/06.json.gz"),
+            File("app/src/main/assets/fcc_counties/06.json.gz")
+        )
+        val caFile = caCandidates.firstOrNull { it.exists() }
+            ?: error("Could not locate fcc_counties/06.json.gz")
+        val caJson = java.util.zip.GZIPInputStream(caFile.inputStream()).bufferedReader().use { it.readText() }
+        val la = FccSpectrumRepository.parseCountyDatasetJson(caJson, "06037", "verizon")
+        assertNotNull(la)
+        assertTrue(la!!.carriers.isNotEmpty())
+        val vzw = la.carriers.first { it.carrierKey == "verizon" }
+        val b13 = vzw.bands.first { it.bandKey == "B13" }
+        assertEquals("11 MHz", b13.downlinkMhzLabel)
+        assertTrue(b13.duplexDetailLabel!!.contains("11×11"))
+
+        // Verify readStreamAutoDecompress handles plain UTF-8 (what Android AAPT2 unpacks in APKs)
+        val plainTsv = "48201\tHarris County\tTX\n48339\tMontgomery County\tTX\n"
+        val plainParsed = FccSpectrumRepository.parseUsCountyIndexStream(plainTsv.byteInputStream())
+        assertEquals(2, plainParsed.size)
+        assertEquals("48339", plainParsed[1].fips)
+
+        // Verify Houston, Austin, and Montgomery searches all resolve expected counties
+        val houstonMatches = com.bandwatch.signal.ui.searchUsCounties("houston", index, dataset)
+        assertTrue(houstonMatches.any { it.entry.fips == "48201" }) // Harris County (Houston)
+        assertTrue(houstonMatches.any { it.entry.fips == "48225" }) // Houston County, TX
+
+        val austinMatches = com.bandwatch.signal.ui.searchUsCounties("austin", index, dataset)
+        assertTrue(austinMatches.any { it.entry.fips == "48453" }) // Travis County (Austin)
+        assertTrue(austinMatches.any { it.entry.fips == "48015" }) // Austin County, TX
+
+        val montgomeryMatches = com.bandwatch.signal.ui.searchUsCounties("montgomery", index, dataset)
+        assertEquals("48339", montgomeryMatches.first().entry.fips) // Montgomery County, TX ranked first
+
+        // Verify Harris County Verizon AWS (B66) is 20 MHz DL (not 40) and T-Mobile 2.5 GHz is 118 + 68 leased = 186 MHz
+        val harris = dataset.countiesByFips["48201"]!!
+        val vzwAws = harris.bands["aws"]!!.holders.first { it.who == "Verizon" }
+        assertEquals("20 MHz", TxSpectrumRepository.formatDownlinkBandwidth(vzwAws.dl, vzwAws.ul, tdd = false))
+        val tm25 = harris.bands["25"]!!.holders.first { it.who == "T-Mobile" }
+        val tm25Lease = harris.bands["25"]!!.leases.first { it.to == "T-Mobile" }
+        assertEquals(118.0, tm25.dl, 0.5)
+        assertEquals(68.0, tm25Lease.dl, 0.5)
+    }
+}
