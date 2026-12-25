@@ -276,7 +276,9 @@ def normalize_fips(val: Any) -> str | None:
     return None
 
 
-def load_market_to_county_crosswalks(work_dir: Path) -> tuple[dict[str, set[str]], dict[str, dict[str, str]]]:
+def load_market_to_county_crosswalks(
+    work_dir: Path,
+) -> tuple[dict[str, set[str]], dict[str, dict[str, str]], dict[str, tuple[float, float]]]:
     """
     Builds market_code -> set(5-digit county FIPS) across PEA, CMA, BEA/EA, BTA,
     MTA, MEA, REAG/REA, EAG, and direct County codes using official FCC boundary
@@ -491,7 +493,7 @@ def load_market_to_county_crosswalks(work_dir: Path) -> tuple[dict[str, set[str]
         if m:
             counts[m.group(1)] += 1
     print(f"  [xwalk] Loaded market crosswalks: {dict(counts)} (counties: {len(county_meta)})")
-    return market_to_fips, county_meta
+    return market_to_fips, county_meta, county_points
 
 
 def classify_carrier(entity_name: str, frn: str) -> str | None:
@@ -505,7 +507,9 @@ def classify_carrier(entity_name: str, frn: str) -> str | None:
         "VERIZON WIRELESS",
         "VERIZON",
         "STRAIGHT PATH SPECTRUM",
-        "ALLTEL COMMUNICATIONS",
+        "ALLTEL",
+        "GTE MOBILNET",
+        "LOS ANGELES SMSA",
         "GTE WIRELESS",
         "AIRTOUCH CELLULAR",
         "RURAL CELLULAR",
@@ -513,6 +517,7 @@ def classify_carrier(entity_name: str, frn: str) -> str | None:
         "BELL ATLANTIC MOBILE",
         "NEXTLINK WIRELESS",
         "XO COMMUNICATIONS",
+        "XO HOLDINGS",
         "SPECTRUMCO",
     )) and "VERIZON BUSINESS" not in name:
         return "verizon"
@@ -528,6 +533,8 @@ def classify_carrier(entity_name: str, frn: str) -> str | None:
         "FIRST RESPONDER NETWORK AUTHORITY",
         "FIRSTNET",
         "FIBERTOWER",
+        "CRICKET LICENSE",
+        "LEAP LICENSECO",
         "ALASCOM",
         "PACIFIC BELL WIRELESS",
         "SOUTHWESTERN BELL MOBILE",
@@ -556,6 +563,14 @@ def classify_carrier(entity_name: str, frn: str) -> str | None:
         "VOICESTREAM",
         "OMNIPOINT",
         "COOK INLET",
+        "SHENTEL",
+        "HORIZON PCS",
+        "MINT MOBILE",
+        "KA'ENA",
+        "WBSY",
+        "TDI ACQUISITION",
+        "PEOPLE'S CHOICE",
+        "WIRELESS BROADBAND SERVICES",
     )):
         return "tmobile"
 
@@ -573,6 +588,8 @@ def classify_carrier(entity_name: str, frn: str) -> str | None:
         "MANIFEST WIRELESS",
         "DBSD",
         "TERRESTAR",
+        "AMERICAN H BLOCK",
+        "WEMINUCHE",
     )):
         return "dish"
 
@@ -661,11 +678,95 @@ def compute_band_mhz(band_key: str, duplex: str, intervals: list[tuple[float, fl
     return total_raw, f"{total_str} MHz"
 
 
+def load_partition_outlines(
+    rows: Any, partitions: dict[str, list[dict[str, str]]]
+) -> dict[tuple[str, str], list[list[tuple[float, float]]]]:
+    """Reads MC.dat outlines for the given partitions: (license, area) -> rings of (lon, lat)."""
+    wanted = {(usi, p["area"]) for usi, parts in partitions.items() for p in parts if p["area"]}
+    points: dict[tuple[str, str], dict[str, list[tuple[int, float, float]]]] = defaultdict(lambda: defaultdict(list))
+    for row in rows:
+        if len(row) < 15 or (row[1].strip(), row[5].strip()) not in wanted:
+            continue
+        try:
+            lat = int(row[7]) + int(row[8]) / 60 + float(row[9]) / 3600
+            lon = int(row[11]) + int(row[12]) / 60 + float(row[13]) / 3600
+            seq = int(row[6])
+        except ValueError:
+            continue
+        lat = -lat if row[10] == "S" else lat
+        lon = lon if row[14] == "E" else -lon
+        points[(row[1].strip(), row[5].strip())][row[15] if len(row) > 15 else "1"].append((seq, lon, lat))
+    return {
+        key: [[(x, y) for _, x, y in sorted(ring)] for ring in rings.values() if len(ring) >= 3]
+        for key, rings in points.items()
+    }
+
+
+def point_in_rings(px: float, py: float, rings: list[list[tuple[float, float]]]) -> bool:
+    inside = False
+    for ring in rings:
+        x1, y1 = ring[-1]
+        for x2, y2 in ring:
+            if (y1 > py) != (y2 > py) and px < x1 + (py - y1) * (x2 - x1) / (y2 - y1):
+                inside = not inside
+            x1, y1 = x2, y2
+    return inside
+
+
+def license_pieces(
+    usi: str,
+    intervals: list[tuple[float, float]],
+    base_fips: set[str],
+    parts: list[dict[str, Any]],
+    area_freqs: dict[tuple[str, str], list[tuple[float, float]]],
+    outlines: dict[tuple[str, str], list[list[tuple[float, float]]]],
+    market_to_fips: dict[str, set[str]],
+    county_meta: dict[str, dict[str, str]],
+    county_points: dict[str, tuple[float, float]],
+) -> list[tuple[float, float, set[str]]]:
+    """
+    Splits a license into (low MHz, high MHz, counties). Partitioned licenses cover only some counties of
+    their market, and each partition can have its own frequencies. A county counts as covered by an
+    outline when the county's interior point is inside it.
+    """
+    if not parts:
+        return [(lo, hi, base_fips) for lo, hi in intervals]
+
+    def counties(part: dict[str, Any]) -> set[str]:
+        key = (usi, part["area"])
+        named = re.match(r"\d{5}", part["defined"])
+        if part["defined_area"] and named:
+            return {named.group(0)} & county_meta.keys()
+        if key in outlines:
+            return {f for f, (x, y) in county_points.items() if point_in_rings(x, y, outlines[key])}
+        if part["defined_area"]:
+            return market_to_fips.get(part["market"], set())
+        return {part["area"]} & county_meta.keys()
+
+    excluded = [(area_freqs.get((usi, p["area"]), intervals), counties(p)) for p in parts if p["excluded"]]
+    included: dict[str, set[str]] = defaultdict(set)
+    for p in parts:
+        if not p["excluded"]:
+            included[p["area"]] |= counties(p)
+
+    out = []
+    for area, fips in (included or {"": base_fips}).items():
+        for lo, hi in area_freqs.get((usi, area), intervals):
+            cut: set[str] = set()
+            for ex_intervals, ex_fips in excluded:
+                if any(min(hi, b) > max(lo, a) for a, b in ex_intervals):
+                    cut |= ex_fips
+            if fips - cut:
+                out.append((lo, hi, fips - cut))
+    return out
+
+
 def parse_uls_zip(
     zip_path: Path,
     col_map: dict[str, dict[str, int]],
     market_to_fips: dict[str, set[str]],
     county_meta: dict[str, dict[str, str]],
+    county_points: dict[str, tuple[float, float]],
     holdings: dict[str, dict[str, dict[str, dict[str, Any]]]],
     stats: dict[str, int],
 ) -> None:
@@ -721,6 +822,8 @@ def parse_uls_zip(
         en_type = idx("EN", "entity_type", 5)
         en_name = idx("EN", "entity_name", 7)
         en_frn = idx("EN", "frn", 22)
+        contact_carrier: dict[str, str] = {}  # usi -> carrier_key from the licensee's contact
+        unmatched: dict[str, str] = {}  # usi -> licensee name that names no carrier
 
         for row in read_dat("EN"):
             if len(row) <= en_name:
@@ -729,15 +832,30 @@ def parse_uls_zip(
             if usi not in active_hd:
                 continue
             etype = row[en_type].strip().upper() if en_type < len(row) else "L"
-            if etype and etype not in ("L", "CL", "E"):  # Licensee / Lessee
-                continue
             name = row[en_name].strip()
+            if etype == "CL":  # Licensee's contact
+                contact = classify_carrier(name, "")
+                if contact:
+                    contact_carrier.setdefault(usi, contact)
+                continue
+            if etype and etype != "L":  # Transfer parties, lessees and their contacts don't hold the license
+                continue
             frn = row[en_frn].strip() if en_frn < len(row) else ""
             carrier = classify_carrier(name, frn)
             if carrier:
-                # Prefer direct lessee ("E") if present, otherwise licensee ("L")
-                if usi not in usi_carrier or etype == "E":
-                    usi_carrier[usi] = (carrier, name)
+                usi_carrier.setdefault(usi, (carrier, name))
+            else:
+                unmatched[usi] = name
+
+        # Carriers run many local partnerships, such as "Chicago SMSA Limited Partnership", whose own name
+        # doesn't say so. Their contact on the license does.
+        by_contact: dict[tuple[str, str], int] = defaultdict(int)
+        for usi, name in unmatched.items():
+            if usi in contact_carrier and usi not in usi_carrier:
+                usi_carrier[usi] = (contact_carrier[usi], name)
+                by_contact[(contact_carrier[usi], name)] += 1
+        for (carrier, name), count in sorted(by_contact.items()):
+            print(f"    [contact] {carrier}: {name} ({count})")
 
         print(f"    matched carrier EN records: {len(usi_carrier)}")
         if not usi_carrier:
@@ -785,6 +903,7 @@ def parse_uls_zip(
 
         # 5. MF.dat: exact market frequency intervals [lower_frequency, upper_frequency] in MHz
         usi_freqs: dict[str, list[tuple[float, float]]] = defaultdict(list)
+        area_freqs: dict[tuple[str, str], list[tuple[float, float]]] = defaultdict(list)  # (usi, partition area)
         mf_usi = idx("MF", "unique_system_identifier", 1)
         mf_lo = idx("MF", "lower_frequency", 6)
         mf_hi = idx("MF", "upper_frequency", 7)
@@ -800,6 +919,8 @@ def parse_uls_zip(
                 hi = float(row[mf_hi].strip())
                 if hi > lo > 0:
                     usi_freqs[usi].append((lo, hi))
+                    if row[5].strip():
+                        area_freqs[(usi, row[5].strip())].append((lo, hi))
             except ValueError:
                 continue
 
@@ -820,6 +941,19 @@ def parse_uls_zip(
                     usi_freqs[usi].append((lo, hi))
             except ValueError:
                 continue
+
+        # 6b. MP.dat / MC.dat: licenses that cover only part of a market, and the outlines of those parts
+        partitions: dict[str, list[dict[str, str]]] = defaultdict(list)
+        for row in read_dat("MP"):
+            if len(row) > 9 and row[1].strip() in usi_carrier:
+                partitions[row[1].strip()].append({
+                    "market": row[5].strip().upper(),
+                    "defined": row[6].strip(),
+                    "excluded": row[8].strip().upper() == "E",
+                    "area": row[9].strip(),
+                    "defined_area": len(row) > 12 and row[12].strip().upper() == "D",
+                })
+        outlines = load_partition_outlines(read_dat("MC"), partitions) if partitions else {}
 
         # 7. Join everything per license and accumulate into county holdings
         pal_counter: dict[tuple[str, str], set[str]] = defaultdict(set)  # (fips, carrier) -> callsigns for CBRS PAL
@@ -851,19 +985,25 @@ def parse_uls_zip(
                 continue
 
             intervals = list(usi_freqs.get(usi, []))
-            if not intervals and (rsc, cblock) in CHANNEL_BLOCK_FALLBACK_MHZ:
+            if rsc == "CL" and (rsc, cblock[:1]) in CHANNEL_BLOCK_FALLBACK_MHZ:
+                # Cellular site records list only some of the block, so use the whole 12.5+12.5 MHz block.
+                intervals = CHANNEL_BLOCK_FALLBACK_MHZ[(rsc, cblock[:1])]
+            elif not intervals and (rsc, cblock) in CHANNEL_BLOCK_FALLBACK_MHZ:
                 intervals = CHANNEL_BLOCK_FALLBACK_MHZ[(rsc, cblock)]
 
             if not intervals:
                 continue
 
             stats["licenses_mapped"] += 1
-            for lo, hi in intervals:
+            for lo, hi, piece_fips in license_pieces(
+                usi, intervals, fips_set, partitions.get(usi, []), area_freqs, outlines,
+                market_to_fips, county_meta, county_points,
+            ):
                 mapped = map_interval_to_band(lo, hi, rsc)
                 if not mapped:
                     continue
                 bkey, blabel, bdup = mapped
-                for fips in fips_set:
+                for fips in piece_fips:
                     entry = holdings[fips][carrier].setdefault(
                         bkey,
                         {
@@ -933,7 +1073,7 @@ def main() -> int:
     col_map = fetch_uls_column_map()
 
     print("2. Loading FCC Market Area -> County FIPS crosswalks...")
-    market_to_fips, county_meta = load_market_to_county_crosswalks(work_dir)
+    market_to_fips, county_meta, county_points = load_market_to_county_crosswalks(work_dir)
 
     print("3. Downloading weekly FCC ULS wireless license zips...")
     zips: list[Path] = []
@@ -956,7 +1096,7 @@ def main() -> int:
     )
     stats = {"licenses_mapped": 0}
     for zp in zips:
-        parse_uls_zip(zp, col_map, market_to_fips, county_meta, holdings, stats)
+        parse_uls_zip(zp, col_map, market_to_fips, county_meta, county_points, holdings, stats)
 
     # FirstNet Band 14 (758-768 / 788-798 MHz, 10+10 MHz nationwide) is licensed to FirstNet Authority & operated by AT&T
     for fips in county_meta.keys():

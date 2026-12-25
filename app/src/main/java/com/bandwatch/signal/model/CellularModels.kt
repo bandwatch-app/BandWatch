@@ -172,6 +172,13 @@ data class CellSnapshot(
         }
 }
 
+/** 5G signal from Android's SignalStrength. Some phones fill this in while leaving the 5G cell out. */
+data class NrSignal(
+    val rsrpDbm: Int?,
+    val rsrqDb: Int?,
+    val sinrDb: Int?
+)
+
 data class SimSlotInfo(
     val subscriptionId: Int,
     val slotIndex: Int,
@@ -201,6 +208,8 @@ data class CellularSnapshot(
     val hasRequiredPermissions: Boolean = false,
     val locationServicesEnabled: Boolean = true,
     val modemHidNrCellInNsa: Boolean = false,
+    /** 5G signal for the cell the modem left out. Only set when [modemHidNrCellInNsa] is true. */
+    val hiddenNrSignal: NrSignal? = null,
     val siteTypeBadge: String? = null,
     val siteTypeDetail: String? = null
 ) {

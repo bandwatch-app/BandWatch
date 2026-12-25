@@ -91,11 +91,13 @@ import com.bandwatch.signal.model.CellSnapshot
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.NetworkTech
+import com.bandwatch.signal.model.NrSignal
 import com.bandwatch.signal.model.SignalQuality
 import com.bandwatch.signal.model.SimSlotInfo
 import com.bandwatch.signal.model.StatusBarIconMode
 import com.bandwatch.signal.rf.RfBandLookup
 import com.bandwatch.signal.ui.theme.RfColors
+import com.bandwatch.signal.util.ModemReport
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -293,7 +295,7 @@ fun DashboardScreen(
                 // If 5G NSA is active but the device modem hides the secondary NR band, show a crisp 1-line note
                 if (snapshot.modemHidNrCellInNsa) {
                     item(key = "hidden_nr_leg") {
-                        HiddenNrMinimalSection()
+                        HiddenNrMinimalSection(snapshot.hiddenNrSignal)
                         HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
                     }
                 }
@@ -342,6 +344,9 @@ fun DashboardScreen(
         SettingsBottomSheet(
             settings = settings,
             carrierWidthsSummary = snapshot.carrierWidthsSummary,
+            onCopyModemReport = {
+                onCopyText("BandWatch modem report", ModemReport.forThisPhone(snapshot), "Modem report copied")
+            },
             onDismiss = { showSettingsSheet = false },
             onToggleNotification = onToggleNotification,
             onChangeIconMode = onChangeIconMode,
@@ -830,7 +835,7 @@ private fun InlineTelemetryLine(pairs: List<Pair<String, String>>) {
 }
 
 @Composable
-private fun HiddenNrMinimalSection() {
+private fun HiddenNrMinimalSection(signal: NrSignal?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -857,12 +862,35 @@ private fun HiddenNrMinimalSection() {
                 color = RfColors.TextMuted
             )
         }
-        Text(
-            text = "Band hidden by modem",
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
-            color = RfColors.TextMuted
-        )
+        Column(horizontalAlignment = Alignment.End) {
+            signal?.rsrpDbm?.let { rsrp ->
+                Text(
+                    text = "$rsrp dBm",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    color = qualityColor(RfBandLookup.rateRsrp(rsrp))
+                )
+                val quality = listOfNotNull(
+                    signal.sinrDb?.let { "SINR $it dB" },
+                    signal.rsrqDb?.let { "RSRQ $it dB" }
+                )
+                if (quality.isNotEmpty()) {
+                    Text(
+                        text = quality.joinToString(" · "),
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = RfColors.TextSecondary
+                    )
+                }
+            }
+            Text(
+                text = "Band hidden by phone",
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                color = RfColors.TextMuted
+            )
+        }
     }
 }
 
@@ -1258,6 +1286,7 @@ private fun SignalBarsIndicator(level: Int, color: Color) {
 private fun SettingsBottomSheet(
     settings: AppSettings,
     carrierWidthsSummary: String?,
+    onCopyModemReport: () -> Unit,
     onDismiss: () -> Unit,
     onToggleNotification: (Boolean) -> Unit,
     onChangeIconMode: (StatusBarIconMode) -> Unit,
@@ -1496,6 +1525,18 @@ private fun SettingsBottomSheet(
                         }
                     }
                 }
+                OutlinedButton(
+                    onClick = onCopyModemReport,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(text = "Copy modem report", fontSize = 12.sp, color = RfColors.TextPrimary)
+                }
+                Text(
+                    text = "For testers. Lists your phone, carrier, bands and signal. No location, tower or cell IDs.",
+                    fontSize = 11.sp,
+                    color = RfColors.TextMuted,
+                    lineHeight = 15.sp
+                )
             }
         }
     }

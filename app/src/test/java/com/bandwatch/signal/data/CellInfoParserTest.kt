@@ -5,7 +5,10 @@ import android.telephony.CellInfo
 import com.bandwatch.signal.model.CellConnectionRole
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.NetworkTech
+import com.bandwatch.signal.model.NrSignal
+import com.bandwatch.signal.util.ModemReport
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -110,6 +113,46 @@ class CellInfoParserTest {
         assertNull(cell.channelNumber)
         assertNull(cell.bandwidthKhz)
         assertNull(cell.rsrpDbm)
+    }
+
+    @Test
+    fun highestPossibleIdsMeanUnknown() {
+        val info = CellInfoLteBuilder.newBuilder()
+            .setCellIdentity(CellIdentityLteBuilder.newBuilder().setCi(0xFFFFFFF).setPci(55).build())
+            .setCellSignalStrength(CellSignalStrengthLteBuilder.newBuilder().setRsrp(-100).build())
+            .build()
+        val cell = CellInfoParser.parse(info)!!
+        assertNull(cell.cellId)
+        assertNull(cell.enbId)
+    }
+
+    @Test
+    fun readsNrSignalWithoutANrCell() {
+        assertNull(CellInfoParser.parseNrSignal(null))
+        assertEquals(
+            NrSignal(rsrpDbm = -104, rsrqDb = -12, sinrDb = 8),
+            CellInfoParser.parseNrSignal(
+                CellSignalStrengthNrBuilder.newBuilder().setSsRsrp(-104).setSsRsrq(-12).setSsSinr(8).build()
+            )
+        )
+    }
+
+    @Test
+    fun modemReportLeavesOutCellIds() {
+        val cell = CellInfoParser.parse(lte())!!
+        val report = ModemReport.build(
+            snapshot = CellularSnapshot(primaryCell = cell, hiddenNrSignal = NrSignal(-108, null, 9)),
+            phone = "Example Phone",
+            chip = "Example Chip",
+            modem = null,
+            android = "16 (API 36)"
+        )
+        assertTrue(report.contains("Primary: "))
+        assertTrue(report.contains("B66, EARFCN 66611, width 15000 kHz, RSRP -95"))
+        assertTrue(report.contains("Hidden 5G signal: RSRP -108, RSRQ -, SINR 9"))
+        listOf(cell.cellId, cell.enbId, cell.tac, cell.pci).forEach {
+            assertFalse("Report contains $it", Regex("\\b$it\\b").containsMatchIn(report))
+        }
     }
 
     @Test

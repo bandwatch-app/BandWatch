@@ -6,6 +6,7 @@ import com.bandwatch.signal.model.CellConnectionRole
 import com.bandwatch.signal.model.CellSnapshot
 import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.NetworkTech
+import com.bandwatch.signal.model.NrSignal
 
 /**
  * Pure classification engine for determining 5G SA vs 5G NSA (EN-DC) vs 4G LTE / 3G / 2G,
@@ -25,7 +26,8 @@ object NetworkModeResolver {
         val dataNetworkType: Int,
         val overrideNetworkType: Int,
         val serviceState: Int = ServiceState.STATE_IN_SERVICE,
-        val allCells: List<CellSnapshot>
+        val allCells: List<CellSnapshot>,
+        val nrSignal: NrSignal? = null
     )
 
     data class Resolution(
@@ -34,13 +36,34 @@ object NetworkModeResolver {
         val primaryCell: CellSnapshot?,
         val secondaryCells: List<CellSnapshot>,
         val neighborCells: List<CellSnapshot>,
-        val modemHidNrCellInNsa: Boolean
+        val modemHidNrCellInNsa: Boolean,
+        val hiddenNrSignal: NrSignal? = null
     ) {
         val secondaryCell: CellSnapshot?
             get() = secondaryCells.firstOrNull()
     }
 
     fun resolve(input: Input): Resolution {
+        val result = classify(input)
+        val signal = input.nrSignal ?: return result
+        if (result.modemHidNrCellInNsa) return result.copy(hiddenNrSignal = signal)
+
+        // SignalStrength holds one 5G reading, so it only says which cell it is for when one is serving.
+        val serving = listOfNotNull(result.primaryCell) + result.secondaryCells
+        val nr = serving.singleOrNull { it.tech == NetworkTech.NR } ?: return result
+        if (nr.rsrpDbm != null) return result
+        val filled = nr.copy(rsrpDbm = signal.rsrpDbm, rsrqDb = signal.rsrqDb, sinrDb = signal.sinrDb)
+        return result.copy(
+            primaryCell = if (result.primaryCell === nr) filled else result.primaryCell,
+            secondaryCells = result.secondaryCells.map { if (it === nr) filled else it }
+        )
+    }
+
+    /** With carrier aggregation a second carrier can be registered too, and be the stronger one. */
+    private val primaryFirst = compareBy<CellSnapshot> { it.role == CellConnectionRole.PRIMARY_SERVING }
+        .thenBy { it.primarySignalDbm ?: Int.MIN_VALUE }
+
+    private fun classify(input: Input): Resolution {
         val cells = input.allCells
         val registeredCells = cells.filter { it.isRegistered }
         val registeredNr = registeredCells.filter { it.tech == NetworkTech.NR }
@@ -92,8 +115,8 @@ object NetworkModeResolver {
         val isOverrideLteCa = overrideType == OVERRIDE_LTE_CA ||
             overrideType == OVERRIDE_LTE_ADVANCED_PRO
 
-        val activePrimaryNr = registeredNr.maxByOrNull { it.primarySignalDbm ?: Int.MIN_VALUE }
-        val activePrimaryLte = registeredLte.maxByOrNull { it.primarySignalDbm ?: Int.MIN_VALUE }
+        val activePrimaryNr = registeredNr.maxWithOrNull(primaryFirst)
+        val activePrimaryLte = registeredLte.maxWithOrNull(primaryFirst)
         val bestSecondaryNr = secondaryNrCandidates.firstOrNull()
 
         // 1. 5G STANDALONE (SA)

@@ -17,6 +17,7 @@ import android.telephony.CellSignalStrengthWcdma
 import com.bandwatch.signal.model.CellConnectionRole
 import com.bandwatch.signal.model.CellSnapshot
 import com.bandwatch.signal.model.NetworkTech
+import com.bandwatch.signal.model.NrSignal
 import com.bandwatch.signal.rf.RfBandLookup
 
 object CellInfoParser {
@@ -37,11 +38,22 @@ object CellInfoParser {
         }
     }
 
+    /** Null when the modem gives no usable 5G reading. */
+    fun parseNrSignal(sig: CellSignalStrengthNr?): NrSignal? {
+        if (sig == null) return null
+        val rsrp = sig.ssRsrp.validDbm() ?: sig.csiRsrp.validDbm() ?: return null
+        return NrSignal(
+            rsrpDbm = rsrp,
+            rsrqDb = sig.ssRsrq.validDb() ?: sig.csiRsrq.validDb(),
+            sinrDb = sig.ssSinr.validDb() ?: sig.csiSinr.validDb()
+        )
+    }
+
     private fun parseNr(info: CellInfoNr, role: CellConnectionRole): CellSnapshot {
         val id = info.cellIdentity as? CellIdentityNr
         val sig = info.cellSignalStrength as? CellSignalStrengthNr
 
-        val nrarfcn = id?.nrarfcn?.validInt()
+        val nrarfcn = id?.nrarfcn?.validInt()?.takeIf { it > 0 }
         val reportedBands = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && id != null) {
             id.bands
         } else {
@@ -50,7 +62,7 @@ object CellInfoParser {
         val (band, allBands) = RfBandLookup.resolveNr(nrarfcn, reportedBands)
         val freqMhz = band?.frequencyMhz ?: nrarfcn?.let { RfBandLookup.nrArfcnToFrequencyMhz(it) }
 
-        val nci = id?.nci?.validLong()
+        val nci = id?.nci?.validLong()?.takeIf { it in 1 until MAX_NCI }
         val gnbId24 = nci?.let { it ushr 12 }
 
         val ssRsrp = sig?.ssRsrp?.validDbm()
@@ -71,7 +83,7 @@ object CellInfoParser {
             channelNumber = nrarfcn,
             frequencyMhz = freqMhz,
             bandwidthKhz = null,
-            pci = id?.pci?.validInt(),
+            pci = id?.pci?.validInt()?.takeIf { it <= MAX_NR_PCI },
             cellId = nci,
             gnbId24 = gnbId24,
             tac = id?.tac?.validInt(),
@@ -98,7 +110,7 @@ object CellInfoParser {
         }
         val (band, allBands) = RfBandLookup.resolveLte(earfcn, reportedBands)
 
-        val ci = id.ci.validInt()
+        val ci = id.ci.validInt()?.takeIf { it in 1 until MAX_LTE_CI }
         val enbId = ci?.let { it ushr 8 }
         val sectorId = ci?.let { it and 0xFF }
         val bandwidthKhz = id.bandwidth.validInt()?.takeIf { it > 0 }
@@ -178,6 +190,11 @@ object CellInfoParser {
         if (mcc.isNullOrBlank() || mnc.isNullOrBlank()) return null
         return "$mcc-$mnc"
     }
+
+    // Modems also send the highest value a field can hold when they don't know it.
+    private const val MAX_NCI = 0xFFFFFFFFFL
+    private const val MAX_LTE_CI = 0xFFFFFFF
+    private const val MAX_NR_PCI = 1007
 
     private fun Int.validInt(): Int? =
         if (this == CellInfo.UNAVAILABLE || this == Int.MAX_VALUE || this == Int.MIN_VALUE || this < 0) {

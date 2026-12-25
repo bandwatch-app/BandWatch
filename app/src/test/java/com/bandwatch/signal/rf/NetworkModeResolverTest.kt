@@ -9,6 +9,7 @@ import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.DuplexMode
 import com.bandwatch.signal.model.NetworkTech
+import com.bandwatch.signal.model.NrSignal
 import com.bandwatch.signal.model.StatusBarIconMode
 import com.bandwatch.signal.service.StatusBarIconRenderer
 import org.junit.Assert.assertEquals
@@ -125,6 +126,73 @@ class NetworkModeResolverTest {
         assertEquals("B2", result.primaryCell?.bandSummary)
         assertNull(result.secondaryCell)
         assertTrue(result.modemHidNrCellInNsa)
+    }
+
+    @Test
+    fun hiddenNsaCellStillShowsIts5gSignal() {
+        val signal = NrSignal(rsrpDbm = -101, rsrqDb = -12, sinrDb = 9)
+        val hidden = NetworkModeResolver.resolve(
+            NetworkModeResolver.Input(
+                dataNetworkType = TelephonyManager.NETWORK_TYPE_LTE,
+                overrideNetworkType = NetworkModeResolver.OVERRIDE_NR_NSA,
+                allCells = listOf(lteCell()),
+                nrSignal = signal
+            )
+        )
+        assertTrue(hidden.modemHidNrCellInNsa)
+        assertEquals(signal, hidden.hiddenNrSignal)
+        assertNull(hidden.secondaryCell)
+
+        // Android can keep an old 5G reading after the phone drops to plain LTE.
+        val plainLte = NetworkModeResolver.resolve(
+            NetworkModeResolver.Input(
+                dataNetworkType = TelephonyManager.NETWORK_TYPE_LTE,
+                overrideNetworkType = NetworkModeResolver.OVERRIDE_NONE,
+                allCells = listOf(lteCell()),
+                nrSignal = signal
+            )
+        )
+        assertEquals(ConnectionMode.LTE, plainLte.mode)
+        assertNull(plainLte.hiddenNrSignal)
+    }
+
+    @Test
+    fun missingNrSignalIsFilledOnlyForASingleNrCell() {
+        val signal = NrSignal(rsrpDbm = -101, rsrqDb = -12, sinrDb = 9)
+        fun resolve(vararg cells: CellSnapshot) = NetworkModeResolver.resolve(
+            NetworkModeResolver.Input(
+                dataNetworkType = TelephonyManager.NETWORK_TYPE_NR,
+                overrideNetworkType = NetworkModeResolver.OVERRIDE_NONE,
+                allCells = cells.toList(),
+                nrSignal = signal
+            )
+        )
+        val blank = nrCell(pci = 1).copy(rsrpDbm = null)
+        assertEquals(-101, resolve(blank).primaryCell?.rsrpDbm)
+        assertEquals(9, resolve(blank).primaryCell?.sinrDb)
+        assertEquals(-88, resolve(nrCell()).primaryCell?.rsrpDbm)
+
+        val second = nrCell(pci = 2, role = CellConnectionRole.SECONDARY_SERVING).copy(rsrpDbm = null)
+        val both = resolve(blank, second)
+        assertNull(both.primaryCell?.rsrpDbm)
+        assertNull(both.secondaryCell?.rsrpDbm)
+    }
+
+    @Test
+    fun strongerRegisteredSecondaryDoesNotReplaceThePrimaryCell() {
+        val result = NetworkModeResolver.resolve(
+            NetworkModeResolver.Input(
+                dataNetworkType = TelephonyManager.NETWORK_TYPE_NR,
+                overrideNetworkType = NetworkModeResolver.OVERRIDE_NONE,
+                allCells = listOf(
+                    nrCell(bandNum = 41, role = CellConnectionRole.SECONDARY_SERVING, rsrp = -70, pci = 1),
+                    nrCell(bandNum = 71, role = CellConnectionRole.PRIMARY_SERVING, rsrp = -100, pci = 2)
+                )
+            )
+        )
+        assertEquals("n71", result.primaryCell?.bandSummary)
+        assertEquals("n41", result.secondaryCell?.bandSummary)
+        assertEquals(ConnectionMode.NR_SA_PLUS, result.mode)
     }
 
     @Test
