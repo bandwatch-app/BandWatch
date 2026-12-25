@@ -249,6 +249,8 @@ class TxSpectrumRepositoryTest {
         val b13 = vzw.bands.first { it.bandKey == "B13" }
         assertEquals("11 MHz", b13.downlinkMhzLabel)
         assertTrue(b13.duplexDetailLabel!!.contains("11×11"))
+        val b5 = vzw.bands.first { it.bandKey == "B5_n5" }
+        assertEquals("12.5 MHz", b5.downlinkMhzLabel)
 
         // Verify readStreamAutoDecompress handles plain UTF-8 (what Android AAPT2 unpacks in APKs)
         val plainTsv = "48201\tHarris County\tTX\n48339\tMontgomery County\tTX\n"

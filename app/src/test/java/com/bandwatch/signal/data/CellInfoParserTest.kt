@@ -141,7 +141,7 @@ class CellInfoParserTest {
     fun modemReportLeavesOutCellIds() {
         val cell = CellInfoParser.parse(lte())!!
         val report = ModemReport.build(
-            snapshot = CellularSnapshot(primaryCell = cell, hiddenNrSignal = NrSignal(-101, null, 9)),
+            snapshot = CellularSnapshot(primaryCell = cell, hiddenNrSignal = NrSignal(-108, null, 9)),
             phone = "Example Phone",
             chip = "Example Chip",
             modem = null,
@@ -149,7 +149,7 @@ class CellInfoParserTest {
         )
         assertTrue(report.contains("Primary: "))
         assertTrue(report.contains("B66, EARFCN 66611, width 15000 kHz, RSRP -95"))
-        assertTrue(report.contains("Hidden 5G signal: RSRP -101, RSRQ -, SINR 9"))
+        assertTrue(report.contains("Hidden 5G signal: RSRP -108, RSRQ -, SINR 9"))
         listOf(cell.cellId, cell.enbId, cell.tac, cell.pci).forEach {
             assertFalse("Report contains $it", Regex("\\b$it\\b").containsMatchIn(report))
         }
