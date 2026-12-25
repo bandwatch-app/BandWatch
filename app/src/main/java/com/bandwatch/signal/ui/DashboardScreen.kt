@@ -119,7 +119,7 @@ fun DashboardScreen(
     onDeleteTowerNote: (String) -> Unit,
     onLoadFccSpectrum: () -> Unit,
     onSelectSpectrumCounty: (UsCountyEntry) -> Unit,
-    onOpenCellMapper: (CellSnapshot?, Boolean) -> Unit,
+    onOpenCellMapper: () -> Unit,
     onOpenExternalUrl: (String) -> Unit,
     onCopyText: (String, String, String) -> Unit
 ) {
@@ -284,9 +284,6 @@ fun DashboardScreen(
                             expanded = expandedCarrierKey == carrierKey,
                             onToggleExpand = {
                                 expandedCarrierKey = if (expandedCarrierKey == carrierKey) null else carrierKey
-                            },
-                            onLocateOnCellMapper = { preselect ->
-                                onOpenCellMapper(cell, preselect)
                             }
                         )
                         HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
@@ -324,9 +321,7 @@ fun DashboardScreen(
                             showFccSpectrumSheet = true
                             onLoadFccSpectrum()
                         },
-                        onOpenCellMapper = {
-                            onOpenCellMapper(null, true)
-                        },
+                        onOpenCellMapper = onOpenCellMapper,
                         onOpenCopyLocation = {
                             showCopyLocationSheet = true
                         },
@@ -456,8 +451,7 @@ private fun MinimalCarrierSection(
     privacyMode: Boolean,
     isFirstSection: Boolean,
     expanded: Boolean,
-    onToggleExpand: () -> Unit,
-    onLocateOnCellMapper: (Boolean) -> Unit
+    onToggleExpand: () -> Unit
 ) {
     val techAccent = techAccentColor(cell.tech)
     val rsrp = cell.primarySignalDbm
@@ -630,8 +624,7 @@ private fun MinimalCarrierSection(
                 cell = cell,
                 snapshot = snapshot,
                 privacyMode = privacyMode,
-                showRadioFooter = isFirstSection,
-                onLocateOnCellMapper = onLocateOnCellMapper
+                showRadioFooter = isFirstSection
             )
         }
     }
@@ -642,8 +635,7 @@ private fun CarrierDrillDownDrawer(
     cell: CellSnapshot,
     snapshot: CellularSnapshot,
     privacyMode: Boolean,
-    showRadioFooter: Boolean,
-    onLocateOnCellMapper: (Boolean) -> Unit
+    showRadioFooter: Boolean
 ) {
     val isNr = cell.tech == NetworkTech.NR
     val rsrqQ = RfBandLookup.rateRsrq(cell.rsrqDb)
@@ -698,47 +690,6 @@ private fun CarrierDrillDownDrawer(
             }
             if (extraPairs.isNotEmpty()) {
                 InlineTelemetryLine(pairs = extraPairs)
-            }
-
-            HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable { onLocateOnCellMapper(true) }
-                        .padding(vertical = 3.dp, horizontal = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Place,
-                        contentDescription = null,
-                        tint = RfColors.SaBright,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Text(
-                        text = "Locate on CellMapper",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.Monospace,
-                        color = RfColors.SaBright
-                    )
-                }
-
-                Text(
-                    text = "Manual Carrier Map",
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = RfColors.TextSecondary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable { onLocateOnCellMapper(false) }
-                        .padding(vertical = 3.dp, horizontal = 4.dp)
-                )
             }
 
             if (showRadioFooter) {

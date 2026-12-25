@@ -39,6 +39,68 @@ class TxSpectrumRepositoryTest {
     }
 
     @Test
+    fun splits700MHzIntoLteBands() {
+        val subBands = TxSpectrumRepository.splitIntoSubBands("700", dataset.countiesByFips["48201"]!!.bands["700"]!!.holders)
+            .associate { it.label to it.holders.associateBy { holder -> holder.who } }
+
+        val att12 = subBands["Band 12 / 17"]!!["AT&T"]!!
+        assertEquals(12.0, att12.dl, 0.01)
+        assertEquals(12.0, att12.ul, 0.01)
+        assertEquals("B, C", att12.blocks)
+        assertEquals("Fits a 10 MHz LTE channel", att12.note)
+        assertEquals(6.0, subBands["Band 12 / 17"]!!["T-Mobile"]!!.dl, 0.01)
+
+        assertEquals(setOf("Verizon"), subBands["Band 13"]!!.keys)
+        assertEquals(11.0, subBands["Band 13"]!!["Verizon"]!!.dl, 0.01)
+
+        val att14 = subBands["Band 14"]!!["AT&T"]!!
+        assertEquals(10.0, att14.dl, 0.01)
+        assertEquals(20.0, att14.eff, 0.01)
+
+        val att29 = subBands["Band 29 (downlink only)"]!!["AT&T"]!!
+        assertEquals(6.0, att29.dl, 0.01)
+        assertEquals(0.0, att29.ul, 0.01)
+        assertEquals("D", att29.blocks)
+    }
+
+    @Test
+    fun splitsMmWaveIntoNrBands() {
+        val subBands = TxSpectrumRepository.splitIntoSubBands("mmw", dataset.countiesByFips["48201"]!!.bands["mmw"]!!.holders)
+            .associate { it.label to it.holders.associate { holder -> holder.who to holder.dl } }
+
+        assertEquals(850.0, subBands["n261 (28 GHz)"]!!["Verizon"]!!, 0.01)
+        assertEquals(1000.0, subBands["n260 (37 / 39 GHz)"]!!["Verizon"]!!, 0.01)
+        assertEquals(1200.0, subBands["n260 (37 / 39 GHz)"]!!["AT&T"]!!, 0.01)
+        assertEquals(700.0, subBands["n258 (24 GHz)"]!!["T-Mobile"]!!, 0.01)
+        assertEquals(500.0, subBands["n262 (47 GHz)"]!!["T-Mobile"]!!, 0.01)
+    }
+
+    @Test
+    fun splittingKeepsEveryLicensedMegahertzInAllCounties() {
+        dataset.counties.forEach { county ->
+            listOf("700", "mmw").forEach { key ->
+                val holders = county.bands[key]?.holders.orEmpty()
+                val split = TxSpectrumRepository.splitIntoSubBands(key, holders)
+                    .filter { it.label != "Band 14" }
+                    .flatMap { it.holders }
+                val name = "${county.name} $key"
+                assertEquals(name, holders.sumOf { it.dl }, split.sumOf { it.dl }, 0.01)
+                assertEquals(name, holders.sumOf { it.ul }, split.sumOf { it.ul }, 0.01)
+                assertEquals(name, holders.sumOf { it.eff }, split.sumOf { it.eff }, 0.01)
+            }
+        }
+    }
+
+    @Test
+    fun countsFiberTowerLicensesForAtt() {
+        dataset.counties.forEach { county ->
+            assertFalse(county.name, county.bands.values.any { band -> band.holders.any { "FiberTower" in it.who } })
+        }
+        val wcs = dataset.countiesByFips["48201"]!!.bands["wcs"]!!.holders.first { it.who == "AT&T" }
+        assertEquals("10×10", TxSpectrumRepository.formatBandwidth(wcs.dl, wcs.ul, tdd = false))
+    }
+
+    @Test
     fun harrisCountyMatchesRequiredVerificationFigures() {
         val harris = dataset.countiesByFips["48201"]
         assertNotNull(harris)
@@ -48,10 +110,14 @@ class TxSpectrumRepositoryTest {
 
         // Sub-6 totals counted for company using it (default)
         assertEquals(417.9, harris.mhzFor("T-Mobile", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR), 0.05)
-        assertEquals(315.0, harris.mhzFor("AT&T", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR), 0.05)
+        // AT&T: 325 MHz of its own licenses plus 20 MHz of FirstNet Band 14, which its customers use
+        assertEquals(345.0, harris.mhzFor("AT&T", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR), 0.05)
+        assertEquals(85.0, harris.mhzFor("AT&T", TxBandGroup.LOW, TxLeaseAttribution.OPERATOR), 0.05)
         assertEquals(297.0, harris.mhzFor("Verizon", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR), 0.05)
 
         // Sub-6 totals change when switched to license holder
+        assertEquals(325.0, harris.mhzFor("AT&T", TxBandGroup.ALL, TxLeaseAttribution.HOLDER), 0.05)
+        assertEquals(20.0, harris.mhzFor("FirstNet", TxBandGroup.LOW, TxLeaseAttribution.HOLDER), 0.05)
         assertEquals(339.9, harris.mhzFor("T-Mobile", TxBandGroup.ALL, TxLeaseAttribution.HOLDER), 0.05)
         assertEquals(62.0, harris.mhzFor("T-Mobile", TxBandGroup.LOW, TxLeaseAttribution.OPERATOR), 0.05)
         assertEquals(52.0, harris.mhzFor("T-Mobile", TxBandGroup.LOW, TxLeaseAttribution.HOLDER), 0.05)

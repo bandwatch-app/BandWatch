@@ -42,7 +42,17 @@ data class TxHolder(
     val blocks: String,
     val names: List<String>,
     val partial: Boolean,
-    val sharedWith: List<String>
+    val sharedWith: List<String>,
+    /** Licensed frequency ranges in MHz, uplink and downlink together. */
+    val freq: List<ClosedFloatingPointRange<Double>> = emptyList(),
+    /** Short plain-language note shown under the row. */
+    val note: String? = null
+)
+
+/** One LTE/NR band inside a wider FCC band, such as Band 12 inside 700 MHz. */
+data class TxSubBand(
+    val label: String,
+    val holders: List<TxHolder>
 )
 
 data class TxLease(
@@ -291,7 +301,11 @@ object TxSpectrumRepository {
                             blocks = hMap["blocks"]?.toString().orEmpty(),
                             names = (hMap["names"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList(),
                             partial = hMap["partial"] as? Boolean ?: false,
-                            sharedWith = (hMap["shared_with"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
+                            sharedWith = (hMap["shared_with"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList(),
+                            freq = (hMap["freq"] as? List<*>)?.mapNotNull { range ->
+                                val ends = (range as? List<*>)?.mapNotNull { (it as? Number)?.toDouble() }
+                                if (ends?.size == 2) ends[0]..ends[1] else null
+                            } ?: emptyList()
                         )
                     } ?: emptyList()
 
@@ -318,12 +332,12 @@ object TxSpectrumRepository {
                 name = name,
                 pop2000 = pop2000,
                 bands = bandsMap,
-                low = parseDoubleMap(cMap["low"]),
+                low = parseDoubleMap(cMap["low"]).plusMhz("FirstNet", FIRSTNET_MHZ),
                 mid = parseDoubleMap(cMap["mid"]),
-                total = parseDoubleMap(cMap["total"]),
-                lowOp = parseDoubleMap(cMap["low_op"]),
+                total = parseDoubleMap(cMap["total"]).plusMhz("FirstNet", FIRSTNET_MHZ),
+                lowOp = parseDoubleMap(cMap["low_op"]).plusMhz("AT&T", FIRSTNET_MHZ),
                 midOp = parseDoubleMap(cMap["mid_op"]),
-                totalOp = parseDoubleMap(cMap["total_op"])
+                totalOp = parseDoubleMap(cMap["total_op"]).plusMhz("AT&T", FIRSTNET_MHZ)
             )
             counties.add(county)
             byFips[fips] = county
@@ -425,6 +439,89 @@ object TxSpectrumRepository {
             out[key] = value
         }
         return out
+    }
+
+    /** Band 14, both directions. The bundled Texas totals leave it out, so it is added when loading. */
+    private const val FIRSTNET_MHZ = 20.0
+
+    private fun Map<String, Double>.plusMhz(who: String, mhz: Double): Map<String, Double> =
+        this + (who to (this[who] ?: 0.0) + mhz)
+
+    /** First Responder Network Authority, nationwide 10+10 MHz license WQQE234. AT&T runs the network. */
+    private val firstNetHolder = TxHolder(
+        who = "AT&T",
+        dl = 10.0,
+        ul = 10.0,
+        eff = FIRSTNET_MHZ,
+        blocks = "FirstNet",
+        names = listOf("First Responder Network Authority (WQQE234)"),
+        partial = false,
+        sharedWith = emptyList(),
+        note = "Licensed to FirstNet, used by AT&T"
+    )
+
+    private class SubBandSpec(
+        val label: String,
+        val downlink: ClosedFloatingPointRange<Double>,
+        val uplink: ClosedFloatingPointRange<Double>? = null,
+        val blockPrefixes: String
+    )
+
+    private val subBands700 = listOf(
+        SubBandSpec("Band 12 / 17", 728.0..746.0, 698.0..716.0, "ABC"),
+        SubBandSpec("Band 13", 746.0..757.0, 776.0..787.0, "C"),
+        SubBandSpec("Band 29 (downlink only)", 716.0..728.0, blockPrefixes = "DE")
+    )
+
+    private val subBandsMmWave = listOf(
+        SubBandSpec("n258 (24 GHz)", 24_250.0..25_250.0, blockPrefixes = "ABCDEFG"),
+        SubBandSpec("n261 (28 GHz)", 27_500.0..28_350.0, blockPrefixes = "L"),
+        SubBandSpec("29 / 31 GHz (fixed wireless)", 29_100.0..31_300.0, blockPrefixes = "AB"),
+        SubBandSpec("n260 (37 / 39 GHz)", 37_000.0..40_000.0, blockPrefixes = "MN"),
+        SubBandSpec("n262 (47 GHz)", 47_200.0..48_200.0, blockPrefixes = "P")
+    )
+
+    /**
+     * Splits wide FCC bands into the LTE/NR bands phones report, using the licensed frequencies.
+     * A holder's FCC blocks can span bands: AT&T's B and C blocks are Band 12, its D block is Band 29.
+     * Other bands come back as one unlabeled group.
+     */
+    fun splitIntoSubBands(bandKey: String, holders: List<TxHolder>): List<TxSubBand> = when (bandKey) {
+        "700" -> {
+            val split = subBands700.map { it.toSubBand(holders, ::lteChannelNote) }
+            val band14 = TxSubBand("Band 14", listOf(firstNetHolder))
+            split.take(2) + band14 + split.drop(2)
+        }
+        "mmw" -> subBandsMmWave.map { it.toSubBand(holders) { null } }
+        else -> listOf(TxSubBand(label = "", holders = holders))
+    }.filter { it.holders.isNotEmpty() }
+
+    private fun SubBandSpec.toSubBand(holders: List<TxHolder>, noteFor: (Double) -> String?) = TxSubBand(
+        label = label,
+        holders = holders.mapNotNull { holder ->
+            val dl = holder.overlapMhz(downlink)
+            val ul = uplink?.let { holder.overlapMhz(it) } ?: 0.0
+            if (dl <= 0.001 && ul <= 0.001) return@mapNotNull null
+            holder.copy(
+                dl = dl,
+                ul = ul,
+                eff = holder.eff * (dl + ul) / (holder.dl + holder.ul),
+                blocks = holder.blocks.split(",").map { it.trim() }
+                    .filter { it.isNotEmpty() && it.first() in blockPrefixes }
+                    .joinToString(", "),
+                note = noteFor(dl)
+            )
+        }.sortedByDescending { it.dl }
+    )
+
+    private fun TxHolder.overlapMhz(range: ClosedFloatingPointRange<Double>): Double =
+        freq.sumOf { (minOf(it.endInclusive, range.endInclusive) - maxOf(it.start, range.start)).coerceAtLeast(0.0) }
+
+    /** 700 MHz blocks are 6 or 11 MHz wide, but LTE channels only come in 5 and 10 MHz here. */
+    private fun lteChannelNote(licensedMhz: Double): String? = when {
+        abs(licensedMhz - 6.0) < 0.01 -> "Fits a 5 MHz LTE channel"
+        abs(licensedMhz - 11.0) < 0.01 || abs(licensedMhz - 12.0) < 0.01 -> "Fits a 10 MHz LTE channel"
+        else -> null
     }
 
     /**
