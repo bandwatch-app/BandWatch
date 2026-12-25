@@ -1,0 +1,39 @@
+name: Publish Release
+
+# Publishes the signed APK from the signed-release branch as a GitHub Release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      # Fingerprint of the owner's private signing certificate. This is public information.
+      RELEASE_CERT_SHA256: 093ee5899e1fb5835a249460e1d1dbc2e7e4bc49ae2526551ffc00c3b0457dfc
+    steps:
+      - name: Checkout signed build
+        uses: actions/checkout@v4
+        with:
+          ref: signed-release
+
+      - name: Check the signature
+        run: |
+          build_tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          for sdk in 29 32 33 35; do
+            "${build_tools}apksigner" verify --print-certs --min-sdk-version "$sdk" --max-sdk-version "$sdk" BandWatch.apk \
+              | grep "certificate SHA-256 digest: $RELEASE_CERT_SHA256"
+          done
+          badging="$("${build_tools}aapt2" dump badging BandWatch.apk)"
+          grep -q "^package: name='com.bandwatch.signal' " <<<"$badging"
+          version="$(sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p" <<<"$badging")"
+          echo "TAG=v${version:?}" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$TAG" BandWatch.apk --title "BandWatch $TAG" \
+            --target "$(cat source-commit.txt)" --generate-notes --latest
