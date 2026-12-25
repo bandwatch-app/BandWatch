@@ -24,4 +24,4 @@ __pycache__/
 # Signing keys (the old public debug key is already tracked)
 *.keystore
 *.jks
-*key-base64.txt
+*signing-key.txt

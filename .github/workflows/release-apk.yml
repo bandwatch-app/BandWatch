@@ -32,13 +32,12 @@ jobs:
         with:
           gradle-version: "8.8"
 
-      - name: Check that the signing secrets are set
+      - name: Check that the signing secret is set
         env:
-          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::Add the RELEASE_KEYSTORE_BASE64 and RELEASE_KEYSTORE_PASSWORD secrets. See HANDOFF.md."
+          if [ -z "$RELEASE_SIGNING_KEY" ]; then
+            echo "::error::Add the RELEASE_SIGNING_KEY secret. See HANDOFF.md."
             exit 1
           fi
 
@@ -47,12 +46,8 @@ jobs:
 
       - name: Sign BandWatch.apk
         env:
-          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEYSTORE: ${{ runner.temp }}/release.keystore
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
-          trap 'rm -f "$RELEASE_KEYSTORE"' EXIT
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RELEASE_KEYSTORE"
           tools/sign_release.sh app/build/outputs/apk/release/app-release-unsigned.apk BandWatch.apk
           ls -lh BandWatch.apk
 

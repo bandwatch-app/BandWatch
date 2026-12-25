@@ -3,20 +3,30 @@
 # so phones that already have BandWatch can update in place.
 #
 # Usage: tools/sign_release.sh UNSIGNED_APK OUTPUT_APK
-# Needs: RELEASE_KEYSTORE (path) and RELEASE_KEYSTORE_PASSWORD. The key alias must be "bandwatch".
+# Needs: RELEASE_SIGNING_KEY, one line holding "<password>:<base64 of the PKCS12 keystore>".
+# The key alias must be "bandwatch", and the password must not contain a colon or whitespace.
 set -euo pipefail
 
 unsigned="$1"
 output="$2"
-: "${RELEASE_KEYSTORE:?Set RELEASE_KEYSTORE}"
-: "${RELEASE_KEYSTORE_PASSWORD:?Set RELEASE_KEYSTORE_PASSWORD}"
-export RELEASE_KEYSTORE_PASSWORD
+: "${RELEASE_SIGNING_KEY:?Set RELEASE_SIGNING_KEY}"
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 build_tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
 apksigner="${build_tools}apksigner"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+
+# Pasting can add spaces or line breaks, so drop them before splitting the value.
+signing_key="$(printf '%s' "$RELEASE_SIGNING_KEY" | tr -d '[:space:]')"
+unset RELEASE_SIGNING_KEY
+if [[ "$signing_key" != ?*:?* ]]; then
+  echo "ERROR: RELEASE_SIGNING_KEY must look like <password>:<base64 keystore>." >&2
+  exit 1
+fi
+export RELEASE_KEYSTORE_PASSWORD="${signing_key%%:*}"
+RELEASE_KEYSTORE="$work/release.keystore"
+printf '%s' "${signing_key#*:}" | base64 -d > "$RELEASE_KEYSTORE"
 
 old_key=(--ks "$root/app/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android)
 new_key=(--ks "$RELEASE_KEYSTORE" --ks-key-alias bandwatch --ks-pass env:RELEASE_KEYSTORE_PASSWORD)
