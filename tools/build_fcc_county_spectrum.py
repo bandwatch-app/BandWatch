@@ -507,7 +507,9 @@ def classify_carrier(entity_name: str, frn: str) -> str | None:
         "VERIZON WIRELESS",
         "VERIZON",
         "STRAIGHT PATH SPECTRUM",
-        "ALLTEL COMMUNICATIONS",
+        "ALLTEL",
+        "GTE MOBILNET",
+        "LOS ANGELES SMSA",
         "GTE WIRELESS",
         "AIRTOUCH CELLULAR",
         "RURAL CELLULAR",
@@ -515,6 +517,7 @@ def classify_carrier(entity_name: str, frn: str) -> str | None:
         "BELL ATLANTIC MOBILE",
         "NEXTLINK WIRELESS",
         "XO COMMUNICATIONS",
+        "XO HOLDINGS",
         "SPECTRUMCO",
     )) and "VERIZON BUSINESS" not in name:
         return "verizon"
@@ -530,6 +533,8 @@ def classify_carrier(entity_name: str, frn: str) -> str | None:
         "FIRST RESPONDER NETWORK AUTHORITY",
         "FIRSTNET",
         "FIBERTOWER",
+        "CRICKET LICENSE",
+        "LEAP LICENSECO",
         "ALASCOM",
         "PACIFIC BELL WIRELESS",
         "SOUTHWESTERN BELL MOBILE",
@@ -558,6 +563,14 @@ def classify_carrier(entity_name: str, frn: str) -> str | None:
         "VOICESTREAM",
         "OMNIPOINT",
         "COOK INLET",
+        "SHENTEL",
+        "HORIZON PCS",
+        "MINT MOBILE",
+        "KA'ENA",
+        "WBSY",
+        "TDI ACQUISITION",
+        "PEOPLE'S CHOICE",
+        "WIRELESS BROADBAND SERVICES",
     )):
         return "tmobile"
 
@@ -575,6 +588,8 @@ def classify_carrier(entity_name: str, frn: str) -> str | None:
         "MANIFEST WIRELESS",
         "DBSD",
         "TERRESTAR",
+        "AMERICAN H BLOCK",
+        "WEMINUCHE",
     )):
         return "dish"
 
@@ -807,6 +822,8 @@ def parse_uls_zip(
         en_type = idx("EN", "entity_type", 5)
         en_name = idx("EN", "entity_name", 7)
         en_frn = idx("EN", "frn", 22)
+        contact_carrier: dict[str, str] = {}  # usi -> carrier_key from the licensee's contact
+        unmatched: dict[str, str] = {}  # usi -> licensee name that names no carrier
 
         for row in read_dat("EN"):
             if len(row) <= en_name:
@@ -815,13 +832,30 @@ def parse_uls_zip(
             if usi not in active_hd:
                 continue
             etype = row[en_type].strip().upper() if en_type < len(row) else "L"
-            if etype and etype != "L":  # Licensee only; other types are contacts and transfer parties
-                continue
             name = row[en_name].strip()
+            if etype == "CL":  # Licensee's contact
+                contact = classify_carrier(name, "")
+                if contact:
+                    contact_carrier.setdefault(usi, contact)
+                continue
+            if etype and etype != "L":  # Transfer parties, lessees and their contacts don't hold the license
+                continue
             frn = row[en_frn].strip() if en_frn < len(row) else ""
             carrier = classify_carrier(name, frn)
             if carrier:
                 usi_carrier.setdefault(usi, (carrier, name))
+            else:
+                unmatched[usi] = name
+
+        # Carriers run many local partnerships, such as "Chicago SMSA Limited Partnership", whose own name
+        # doesn't say so. Their contact on the license does.
+        by_contact: dict[tuple[str, str], int] = defaultdict(int)
+        for usi, name in unmatched.items():
+            if usi in contact_carrier and usi not in usi_carrier:
+                usi_carrier[usi] = (contact_carrier[usi], name)
+                by_contact[(contact_carrier[usi], name)] += 1
+        for (carrier, name), count in sorted(by_contact.items()):
+            print(f"    [contact] {carrier}: {name} ({count})")
 
         print(f"    matched carrier EN records: {len(usi_carrier)}")
         if not usi_carrier:
