@@ -99,6 +99,7 @@ import com.bandwatch.signal.model.SimSlotInfo
 import com.bandwatch.signal.model.StatusBarIconMode
 import com.bandwatch.signal.rf.RfBandLookup
 import com.bandwatch.signal.ui.theme.RfColors
+import com.bandwatch.signal.ui.theme.networkColor
 import com.bandwatch.signal.util.ModemReport
 import java.util.Locale
 
@@ -160,7 +161,7 @@ fun DashboardScreen(
                         Icon(
                             painter = painterResource(R.drawable.ic_bandwatch_mark),
                             contentDescription = null,
-                            tint = modeAccentColor(snapshot.mode),
+                            tint = networkColor(snapshot.networkOwner) ?: modeAccentColor(snapshot.mode),
                             modifier = Modifier.size(23.dp)
                         )
                         Text(
@@ -243,7 +244,7 @@ fun DashboardScreen(
             item {
                 StatusModeRibbon(snapshot = snapshot)
                 HorizontalDivider(
-                    color = RfColors.Hairline,
+                    color = networkColor(snapshot.networkOwner)?.copy(alpha = 0.6f) ?: RfColors.Hairline,
                     thickness = 1.dp,
                     modifier = Modifier.padding(top = 10.dp)
                 )
@@ -451,6 +452,16 @@ private fun StatusModeRibbon(snapshot: CellularSnapshot) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(end = 12.dp)
         )
+        if (snapshot.hasRequiredPermissions) {
+            Text(
+                text = carrierText,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                color = networkColor(snapshot.networkOwner) ?: RfColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         if (snapshot.isWifiCalling) {
             Text(
                 text = "Wi-Fi Calling (IWLAN)",
@@ -458,18 +469,7 @@ private fun StatusModeRibbon(snapshot: CellularSnapshot) {
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = FontFamily.Monospace,
                 color = RfColors.SaBright,
-                maxLines = 1,
-                modifier = Modifier.padding(end = 12.dp)
-            )
-        }
-        if (snapshot.hasRequiredPermissions) {
-            Text(
-                text = carrierText,
-                fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace,
-                color = RfColors.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 1
             )
         }
     }
@@ -596,6 +596,9 @@ private fun MinimalCarrierSection(
         }
         if (rfPairs.isNotEmpty()) {
             InlineTelemetryLine(pairs = rfPairs)
+        }
+        if (isFirstSection) {
+            snapshot.aggregatedWidths?.let { InlineTelemetryLine(pairs = listOf(it)) }
         }
 
         // Row 4: Tower identity + TAC + TA distance (completely omitted in Privacy Mode)

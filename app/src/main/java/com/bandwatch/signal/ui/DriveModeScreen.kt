@@ -49,6 +49,7 @@ import com.bandwatch.signal.data.TowerSighting
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.rf.RfBandLookup
 import com.bandwatch.signal.ui.theme.RfColors
+import com.bandwatch.signal.ui.theme.networkColor
 import kotlinx.coroutines.delay
 
 /** One big line on the driving screen, such as "n77" and "-101". */
@@ -127,7 +128,7 @@ private fun DriveHeader(snapshot: CellularSnapshot, privacyMode: Boolean, onExit
                 text = listOfNotNull(snapshot.operatorName, site).joinToString(" • "),
                 fontSize = 20.dp.asSp(),
                 fontWeight = FontWeight.SemiBold,
-                color = RfColors.TextPrimary,
+                color = networkColor(snapshot.networkOwner) ?: RfColors.TextPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

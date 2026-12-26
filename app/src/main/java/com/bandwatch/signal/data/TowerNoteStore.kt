@@ -4,6 +4,7 @@ import android.content.Context
 import com.bandwatch.signal.model.CellSnapshot
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.NetworkTech
+import com.bandwatch.signal.rf.NetworkOwner
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -167,7 +168,7 @@ class TowerNoteStore(context: Context) {
                     siteKey = key,
                     siteIdLabel = idLabel,
                     plmn = plmn,
-                    carrierName = carrier,
+                    carrierName = NetworkOwner.displayName(plmn, carrier),
                     name = name,
                     note = note,
                     updatedAtMs = ts
