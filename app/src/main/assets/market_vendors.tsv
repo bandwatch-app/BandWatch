@@ -1,0 +1,232 @@
+# Who makes the cell site radios in each market. Approximate, from market maps and field reports, December 2026.
+# Macro sites only. Small cells, indoor systems and roaming aren't covered.
+# A 2-digit code is a whole state. A 5-digit code is one county that differs from its state.
+# "Nokia>Ericsson" is an area being swapped, site by site. "?" marks local reports with unclear edges. "-" is no data.
+# code	AT&T	T-Mobile	Verizon	county
+01	Ericsson	Nokia	Ericsson
+01003	Ericsson	Nokia	Samsung	Baldwin County, AL
+01053	Ericsson	Nokia	Samsung	Escambia County, AL
+01097	Ericsson	Nokia	Samsung	Mobile County, AL
+01129	Ericsson	Nokia	Samsung	Washington County, AL
+02	Ericsson	-	Ericsson
+04	Nokia>Ericsson	Nokia	Ericsson
+04001	Nokia>Ericsson	Ericsson	Ericsson	Apache County, AZ
+04015	Nokia>Ericsson	Ericsson	Ericsson	Mohave County, AZ
+05	Ericsson	Nokia	Samsung
+06	Ericsson	Ericsson	Ericsson
+06049	Ericsson	Nokia	Ericsson	Modoc County, CA
+08	Nokia>Ericsson	Nokia	Ericsson
+08067	Nokia>Ericsson	Ericsson	Ericsson	La Plata County, CO
+08083	Nokia>Ericsson	Ericsson	Ericsson	Montezuma County, CO
+09	Ericsson	Ericsson	Samsung
+10	Nokia>Ericsson	Ericsson	Samsung
+11	Nokia>Ericsson	Ericsson	Samsung
+12	Ericsson	Ericsson	Ericsson
+12005	Ericsson	Nokia	Ericsson	Bay County, FL
+12033	Ericsson	Nokia	Ericsson	Escambia County, FL
+12045	Ericsson	Nokia	Ericsson	Gulf County, FL
+12059	Ericsson	Nokia	Ericsson	Holmes County, FL
+12091	Ericsson	Nokia	Ericsson	Okaloosa County, FL
+12113	Ericsson	Nokia	Ericsson	Santa Rosa County, FL
+12131	Ericsson	Nokia	Ericsson	Walton County, FL
+12133	Ericsson	Nokia	Ericsson	Washington County, FL
+13	Ericsson	Ericsson	Ericsson
+13055	Ericsson	Nokia?	Ericsson	Chattooga County, GA
+13061	Ericsson	Nokia?	Ericsson	Clay County, GA
+13129	Ericsson	Nokia?	Ericsson	Gordon County, GA
+13213	Ericsson	Nokia?	Ericsson	Murray County, GA
+13239	Ericsson	Nokia?	Ericsson	Quitman County, GA
+13243	Ericsson	Nokia?	Ericsson	Randolph County, GA
+13259	Ericsson	Nokia?	Ericsson	Stewart County, GA
+13273	Ericsson	Nokia?	Ericsson	Terrell County, GA
+13307	Ericsson	Nokia?	Ericsson	Webster County, GA
+13313	Ericsson	Nokia?	Ericsson	Whitfield County, GA
+15	Ericsson	Ericsson	Ericsson
+16	Nokia>Ericsson	Ericsson	Ericsson
+16003	Nokia>Ericsson	Nokia	Ericsson	Adams County, ID
+16009	Nokia>Ericsson	Nokia	Ericsson	Benewah County, ID
+16017	Nokia>Ericsson	Nokia	Ericsson	Bonner County, ID
+16021	Nokia>Ericsson	Nokia	Ericsson	Boundary County, ID
+16035	Nokia>Ericsson	Nokia	Ericsson	Clearwater County, ID
+16049	Nokia>Ericsson	Nokia	Ericsson	Idaho County, ID
+16055	Nokia>Ericsson	Nokia	Ericsson	Kootenai County, ID
+16057	Nokia>Ericsson	Nokia	Ericsson	Latah County, ID
+16061	Nokia>Ericsson	Nokia	Ericsson	Lewis County, ID
+16069	Nokia>Ericsson	Nokia	Ericsson	Nez Perce County, ID
+16079	Nokia>Ericsson	Nokia	Ericsson	Shoshone County, ID
+16085	Nokia>Ericsson	Nokia	Ericsson	Valley County, ID
+17	Ericsson	Nokia	Ericsson
+17119	Nokia>Ericsson?	Nokia	Ericsson	Madison County, IL
+17133	Nokia>Ericsson?	Nokia	Ericsson	Monroe County, IL
+17163	Nokia>Ericsson?	Nokia	Ericsson	St. Clair County, IL
+18	Ericsson	Nokia	Ericsson
+18003	Nokia>Ericsson	Nokia	Ericsson	Allen County, IN
+18033	Nokia>Ericsson	Nokia	Ericsson	DeKalb County, IN
+18039	Nokia>Ericsson	Nokia	Ericsson	Elkhart County, IN
+18049	Nokia>Ericsson	Nokia	Ericsson	Fulton County, IN
+18073	Nokia>Ericsson	Nokia	Ericsson	Jasper County, IN
+18085	Nokia>Ericsson	Nokia	Ericsson	Kosciusko County, IN
+18087	Nokia>Ericsson	Nokia	Ericsson	LaGrange County, IN
+18089	Nokia>Ericsson	Nokia	Ericsson	Lake County, IN
+18091	Nokia>Ericsson	Nokia	Ericsson	LaPorte County, IN
+18099	Nokia>Ericsson	Nokia	Ericsson	Marshall County, IN
+18113	Nokia>Ericsson	Nokia	Ericsson	Noble County, IN
+18127	Nokia>Ericsson	Nokia	Ericsson	Porter County, IN
+18131	Nokia>Ericsson	Nokia	Ericsson	Pulaski County, IN
+18141	Nokia>Ericsson	Nokia	Ericsson	St. Joseph County, IN
+18149	Nokia>Ericsson	Nokia	Ericsson	Starke County, IN
+18151	Nokia>Ericsson	Nokia	Ericsson	Steuben County, IN
+18183	Nokia>Ericsson	Nokia	Ericsson	Whitley County, IN
+19	Nokia>Ericsson	Nokia	Ericsson
+20	Nokia>Ericsson	Nokia	Ericsson
+21	Ericsson	Nokia	Ericsson
+21015	Nokia>Ericsson?	Nokia	Samsung?	Boone County, KY
+21037	Nokia>Ericsson?	Nokia	Samsung?	Campbell County, KY
+21077	Nokia>Ericsson?	Nokia	Samsung?	Gallatin County, KY
+21081	Nokia>Ericsson?	Nokia	Samsung?	Grant County, KY
+21097	Nokia>Ericsson?	Nokia	Ericsson	Harrison County, KY
+21117	Nokia>Ericsson?	Nokia	Samsung?	Kenton County, KY
+21187	Nokia>Ericsson?	Nokia	Samsung?	Owen County, KY
+21191	Nokia>Ericsson?	Nokia	Samsung?	Pendleton County, KY
+22	Ericsson	Nokia	Samsung
+23	Ericsson	Ericsson	Samsung
+24	Nokia>Ericsson	Ericsson	Samsung
+25	Ericsson	Ericsson	Samsung
+26	Nokia>Ericsson	Nokia	Ericsson
+27	Nokia>Ericsson	Nokia	Ericsson
+28	Ericsson	Nokia	Samsung
+29	Nokia>Ericsson	Nokia	Ericsson
+30	Nokia>Ericsson	Nokia	Ericsson
+31	Nokia>Ericsson	Nokia	Ericsson
+32	Nokia>Ericsson	Ericsson	Ericsson
+32031	Ericsson	Ericsson	Ericsson	Washoe County, NV
+33	Ericsson	Ericsson	Samsung
+34	Nokia>Ericsson	Ericsson	Samsung
+35	Nokia>Ericsson	Ericsson	Ericsson
+35009	Nokia>Ericsson	Nokia	Ericsson	Curry County, NM
+35041	Nokia>Ericsson	Nokia	Ericsson	Roosevelt County, NM
+35059	Nokia>Ericsson	Nokia	Ericsson	Union County, NM
+36	Ericsson	Ericsson	Samsung
+36005	Nokia>Ericsson	Ericsson	Samsung	Bronx County, NY
+36027	Nokia>Ericsson	Ericsson	Samsung	Dutchess County, NY
+36047	Nokia>Ericsson	Ericsson	Samsung	Kings County, NY
+36059	Nokia>Ericsson	Ericsson	Samsung	Nassau County, NY
+36061	Nokia>Ericsson	Ericsson	Samsung	New York County, NY
+36071	Nokia>Ericsson	Ericsson	Samsung	Orange County, NY
+36079	Nokia>Ericsson	Ericsson	Samsung	Putnam County, NY
+36081	Nokia>Ericsson	Ericsson	Samsung	Queens County, NY
+36085	Nokia>Ericsson	Ericsson	Samsung	Richmond County, NY
+36087	Nokia>Ericsson	Ericsson	Samsung	Rockland County, NY
+36103	Nokia>Ericsson	Ericsson	Samsung	Suffolk County, NY
+36105	Nokia>Ericsson	Ericsson	Samsung	Sullivan County, NY
+36111	Nokia>Ericsson	Ericsson	Samsung	Ulster County, NY
+36119	Nokia>Ericsson	Ericsson	Samsung	Westchester County, NY
+37	Ericsson	Ericsson	Ericsson
+38	Nokia>Ericsson	Nokia	Ericsson
+39	Nokia>Ericsson	Nokia	Samsung
+39059	Ericsson?	Nokia	Samsung	Guernsey County, OH
+39157	Ericsson?	Nokia	Samsung	Tuscarawas County, OH
+40	Ericsson	Nokia	Samsung
+40035	Ericsson	Nokia	Ericsson	Craig County, OK
+40115	Ericsson	Nokia	Ericsson	Ottawa County, OK
+41	Nokia>Ericsson	Nokia	Ericsson
+41001	Nokia>Ericsson	Ericsson	Ericsson	Baker County, OR
+41045	Nokia>Ericsson	Ericsson	Ericsson	Malheur County, OR
+42	Nokia>Ericsson	Ericsson	Samsung
+42001	Ericsson	Ericsson	Samsung	Adams County, PA
+42003	Nokia>Ericsson	Nokia	Samsung	Allegheny County, PA
+42005	Nokia>Ericsson	Nokia	Samsung	Armstrong County, PA
+42007	Nokia>Ericsson	Nokia	Samsung	Beaver County, PA
+42009	Ericsson	Nokia	Samsung	Bedford County, PA
+42013	Nokia>Ericsson	Nokia	Samsung	Blair County, PA
+42017	Ericsson	Ericsson	Samsung	Bucks County, PA
+42019	Nokia>Ericsson	Nokia	Samsung	Butler County, PA
+42021	Nokia>Ericsson	Nokia	Samsung	Cambria County, PA
+42029	Ericsson	Ericsson	Samsung	Chester County, PA
+42031	Nokia>Ericsson	Nokia	Samsung	Clarion County, PA
+42033	Nokia>Ericsson	Nokia	Samsung	Clearfield County, PA
+42039	Nokia>Ericsson	Nokia	Samsung	Crawford County, PA
+42041	Ericsson	Ericsson	Samsung	Cumberland County, PA
+42045	Ericsson	Ericsson	Samsung	Delaware County, PA
+42049	Nokia>Ericsson	Nokia	Samsung	Erie County, PA
+42051	Ericsson	Nokia	Samsung	Fayette County, PA
+42053	Nokia>Ericsson	Nokia	Samsung	Forest County, PA
+42055	Ericsson	Ericsson	Samsung	Franklin County, PA
+42057	Ericsson	Ericsson	Samsung	Fulton County, PA
+42059	Ericsson	Nokia	Samsung	Greene County, PA
+42063	Nokia>Ericsson	Nokia	Samsung	Indiana County, PA
+42065	Nokia>Ericsson	Nokia	Samsung	Jefferson County, PA
+42071	Ericsson	Ericsson	Samsung	Lancaster County, PA
+42073	Nokia>Ericsson	Nokia	Samsung	Lawrence County, PA
+42085	Nokia>Ericsson	Nokia	Samsung	Mercer County, PA
+42091	Ericsson	Ericsson	Samsung	Montgomery County, PA
+42101	Ericsson	Ericsson	Samsung	Philadelphia County, PA
+42111	Ericsson	Nokia	Samsung	Somerset County, PA
+42121	Nokia>Ericsson	Nokia	Samsung	Venango County, PA
+42125	Ericsson	Nokia	Samsung	Washington County, PA
+42129	Nokia>Ericsson	Nokia	Samsung	Westmoreland County, PA
+42133	Ericsson	Ericsson	Samsung	York County, PA
+44	Ericsson	Ericsson	Samsung
+45	Ericsson	Ericsson	Ericsson
+45005	Ericsson	Nokia?	Ericsson	Allendale County, SC
+45009	Ericsson	Nokia?	Ericsson	Bamberg County, SC
+45011	Ericsson	Nokia?	Ericsson	Barnwell County, SC
+46	Nokia>Ericsson	Nokia	Ericsson
+47	Ericsson	Nokia	Ericsson
+47005	Ericsson	Nokia	Samsung	Benton County, TN
+47017	Ericsson	Nokia	Samsung	Carroll County, TN
+47023	Ericsson	Nokia	Samsung	Chester County, TN
+47033	Ericsson	Nokia	Samsung	Crockett County, TN
+47039	Ericsson	Nokia	Samsung	Decatur County, TN
+47045	Ericsson	Nokia	Samsung	Dyer County, TN
+47047	Ericsson	Nokia	Samsung	Fayette County, TN
+47053	Ericsson	Nokia	Samsung	Gibson County, TN
+47069	Ericsson	Nokia	Samsung	Hardeman County, TN
+47071	Ericsson	Nokia	Samsung	Hardin County, TN
+47075	Ericsson	Nokia	Samsung	Haywood County, TN
+47077	Ericsson	Nokia	Samsung	Henderson County, TN
+47079	Ericsson	Nokia	Samsung	Henry County, TN
+47095	Ericsson	Nokia	Samsung	Lake County, TN
+47097	Ericsson	Nokia	Samsung	Lauderdale County, TN
+47109	Ericsson	Nokia	Samsung	McNairy County, TN
+47113	Ericsson	Nokia	Samsung	Madison County, TN
+47131	Ericsson	Nokia	Samsung	Obion County, TN
+47157	Ericsson	Nokia	Samsung	Shelby County, TN
+47167	Ericsson	Nokia	Samsung	Tipton County, TN
+47183	Ericsson	Nokia	Samsung	Weakley County, TN
+48	Ericsson	Nokia	Samsung
+48141	Ericsson	Ericsson	Ericsson	El Paso County, TX
+48229	Ericsson	Ericsson	Ericsson	Hudspeth County, TX
+49	Nokia>Ericsson	Ericsson	Ericsson
+49019	Nokia>Ericsson	Nokia?	Ericsson	Grand County, UT
+50	Ericsson	Ericsson	Samsung
+51	Ericsson	Ericsson	Samsung
+51027	Ericsson	Nokia	Samsung	Buchanan County, VA
+51051	Ericsson	Nokia	Samsung	Dickenson County, VA
+51077	Ericsson	Nokia	Samsung	Grayson County, VA
+51105	Ericsson	Nokia	Samsung	Lee County, VA
+51167	Ericsson	Nokia	Samsung	Russell County, VA
+51169	Ericsson	Nokia	Samsung	Scott County, VA
+51173	Ericsson	Nokia	Samsung	Smyth County, VA
+51185	Ericsson	Nokia	Samsung	Tazewell County, VA
+51191	Ericsson	Nokia	Samsung	Washington County, VA
+51195	Ericsson	Nokia	Samsung	Wise County, VA
+51197	Ericsson	Nokia	Samsung	Wythe County, VA
+51520	Ericsson	Nokia	Samsung	Bristol city, VA
+51720	Ericsson	Nokia	Samsung	Norton city, VA
+53	Nokia>Ericsson	Nokia	Ericsson
+54	Ericsson	Nokia	Samsung
+54003	Ericsson	Ericsson	Samsung	Berkeley County, WV
+54027	Ericsson	Ericsson	Samsung	Hampshire County, WV
+54031	Ericsson	Ericsson	Samsung	Hardy County, WV
+54037	Ericsson	Ericsson	Samsung	Jefferson County, WV
+54065	Ericsson	Ericsson	Samsung	Morgan County, WV
+55	Ericsson	Nokia	Ericsson
+55005	Nokia>Ericsson?	Nokia	Ericsson	Barron County, WI
+55013	Nokia>Ericsson?	Nokia	Ericsson	Burnett County, WI
+55095	Nokia>Ericsson?	Nokia	Ericsson	Polk County, WI
+55129	Nokia>Ericsson?	Nokia	Ericsson	Washburn County, WI
+56	Nokia>Ericsson	Nokia	Ericsson
+56041	Nokia>Ericsson	Ericsson	Ericsson	Uinta County, WY
+72	-	Nokia	-
+78	-	Nokia	-

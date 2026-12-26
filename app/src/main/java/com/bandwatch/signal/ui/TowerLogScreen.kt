@@ -51,6 +51,7 @@ private val LOG_TIME_FORMAT = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.
 @Composable
 internal fun TowerLogScreen(
     sightings: List<TowerSighting>,
+    marketVendors: Map<Long, String>,
     privacyMode: Boolean,
     showTowerIds: Boolean,
     onSaveCsv: () -> Unit,
@@ -128,6 +129,7 @@ internal fun TowerLogScreen(
             items(sightings, key = { it.id }) { sighting ->
                 SightingRow(
                     sighting = sighting,
+                    marketVendor = marketVendors[sighting.id],
                     privacyMode = privacyMode,
                     showTowerIds = showTowerIds,
                     onCopyText = onCopyText,
@@ -204,6 +206,7 @@ private fun ConfirmDelete(title: String, onConfirm: () -> Unit, onDismiss: () ->
 @Composable
 private fun SightingRow(
     sighting: TowerSighting,
+    marketVendor: String?,
     privacyMode: Boolean,
     showTowerIds: Boolean,
     onCopyText: (label: String, value: String, toast: String) -> Unit,
@@ -245,6 +248,9 @@ private fun SightingRow(
             fontSize = 12.sp,
             color = RfColors.TextSecondary
         )
+        if (marketVendor != null) {
+            Text(text = "Market vendor: $marketVendor", fontSize = 12.sp, color = RfColors.TextSecondary)
+        }
         Text(
             text = LOG_TIME_FORMAT.format(Instant.ofEpochMilli(sighting.timeMs).atZone(ZoneId.systemDefault())),
             fontSize = 12.sp,

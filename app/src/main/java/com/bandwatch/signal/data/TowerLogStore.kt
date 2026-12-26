@@ -212,10 +212,14 @@ class TowerLogStore(context: Context) {
         private val CSV_HEADER = listOf(
             "timestamp", "latitude", "longitude", "gps_accuracy_m", "maps_link", "carrier", "plmn", "network",
             "enb_id", "sector_id", "gnb_id", "cell_id", "tac", "bands",
-            "lte_rsrp_dbm", "nr_rsrp_dbm", "cells", "note"
+            "lte_rsrp_dbm", "nr_rsrp_dbm", "cells", "note", "market_vendor"
         )
 
-        fun toCsv(list: List<TowerSighting>, zone: ZoneId = ZoneId.systemDefault()): String =
+        fun toCsv(
+            list: List<TowerSighting>,
+            zone: ZoneId = ZoneId.systemDefault(),
+            marketVendor: (TowerSighting) -> String? = { null }
+        ): String =
             (listOf(CSV_HEADER) + list.map { s ->
                 listOf(
                     DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
@@ -224,7 +228,7 @@ class TowerLogStore(context: Context) {
                     s.latitude, s.longitude, s.accuracyMeters?.let { Math.round(it) }, s.mapsUrl,
                     s.carrier, s.plmn, s.network,
                     s.enbId, s.sectorId, s.gnbId, s.cellId, s.tac,
-                    s.bands, s.lteRsrpDbm, s.nrRsrpDbm, s.cells, s.note
+                    s.bands, s.lteRsrpDbm, s.nrRsrpDbm, s.cells, s.note, marketVendor(s)
                 )
             }).joinToString("\r\n", postfix = "\r\n") { row -> row.joinToString(",") { csvField(it) } }
 

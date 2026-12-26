@@ -11,6 +11,7 @@ import com.bandwatch.signal.BandWatchApp
 import com.bandwatch.signal.BuildConfig
 import com.bandwatch.signal.data.FccSpectrumRepository
 import com.bandwatch.signal.data.FccSpectrumUiState
+import com.bandwatch.signal.data.MarketVendors
 import com.bandwatch.signal.data.TowerLogStore
 import com.bandwatch.signal.data.TowerNote
 import com.bandwatch.signal.data.TowerSighting
@@ -23,13 +24,21 @@ import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.StatusBarIconMode
 import com.bandwatch.signal.service.SignalMonitorService
 import com.bandwatch.signal.util.GeoFix
+import com.bandwatch.signal.util.GeoPoint
 import com.bandwatch.signal.util.TowerLookupHelper
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -45,6 +54,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val settings: StateFlow<AppSettings> = settingsStore.settings
     val towerNotes: StateFlow<Map<String, TowerNote>> = towerNoteStore.notes
     val towerLog: StateFlow<List<TowerSighting>> = towerLogStore.sightings
+
+    private val lastLocation = MutableStateFlow<GeoPoint?>(null)
+
+    /** Who makes the radios in this market for the current network. Null when unknown. */
+    val marketVendor: StateFlow<String?> = combine(
+        snapshot.map { it.plmn to it.operatorName }.distinctUntilChanged(),
+        lastLocation
+    ) { (plmn, carrier), location ->
+        location?.let { MarketVendors.labelAt(app, it, plmn, carrier) }
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Market vendor for each Tower Log entry with a GPS position, by entry ID. */
+    val towerLogVendors: StateFlow<Map<Long, String>> = towerLog.map { list ->
+        list.mapNotNull { sighting -> marketVendorOf(sighting)?.let { sighting.id to it } }.toMap()
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    private fun marketVendorOf(sighting: TowerSighting): String? {
+        val location = GeoPoint(sighting.latitude ?: return null, sighting.longitude ?: return null)
+        return MarketVendors.labelAt(app, location, sighting.plmn, sighting.carrier)
+    }
+
+    /** Keeps the market vendor current while the app is on screen. Runs until cancelled. */
+    suspend fun followLocation() {
+        val fix = TowerLookupHelper.getBestLastKnownGeoFix(app)
+        if (fix == null || System.currentTimeMillis() - fix.timestampMs > STALE_FIX_MS) {
+            TowerLookupHelper.requestFreshGeoFix(app) { fresh ->
+                if (fresh != null) lastLocation.value = GeoPoint(fresh.latitude, fresh.longitude)
+            }
+        }
+        while (true) {
+            TowerLookupHelper.getBestLastKnownLocation(app)?.let { lastLocation.value = it }
+            delay(LOCATION_CHECK_MS)
+        }
+    }
 
     /** Latest GPS fix while driving mode is open. */
     private val _drivingFix = MutableStateFlow<GeoFix?>(null)
@@ -174,7 +217,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun csvBytes(): ByteArray = TowerLogStore.toCsv(towerLog.value).toByteArray()
+    private fun csvBytes(): ByteArray = TowerLogStore.toCsv(towerLog.value, marketVendor = ::marketVendorOf).toByteArray()
 
     private fun toast(message: String) = Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
 
@@ -204,5 +247,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         const val TOWER_LOG_FILE_NAME = "bandwatch-tower-log.csv"
+        private const val STALE_FIX_MS = 10 * 60_000L
+        private const val LOCATION_CHECK_MS = 30_000L
     }
 }
