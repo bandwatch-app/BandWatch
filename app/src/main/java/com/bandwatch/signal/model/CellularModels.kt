@@ -175,6 +175,22 @@ data class CellSnapshot(
         }
 }
 
+/** The widths LTE allows, so a lone 5G width is never taken for the LTE one. */
+private val LTE_WIDTHS_KHZ = setOf(1_400, 3_000, 5_000, 10_000, 15_000, 20_000)
+
+/**
+ * Many phones leave the width out of the LTE cell but report it for the connection. With one width in that
+ * list, it belongs to this cell. With more, Android doesn't say which is which.
+ */
+internal fun CellSnapshot.withConnectionWidth(widthsKhz: List<Int>): CellSnapshot {
+    val width = widthsKhz.singleOrNull()
+    return if (tech == NetworkTech.LTE && bandwidthKhz == null && width in LTE_WIDTHS_KHZ) {
+        copy(bandwidthKhz = width)
+    } else {
+        this
+    }
+}
+
 /** 5G signal from Android's SignalStrength. Some phones fill this in while leaving the 5G cell out. */
 data class NrSignal(
     val rsrpDbm: Int?,

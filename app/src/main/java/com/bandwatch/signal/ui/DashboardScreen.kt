@@ -112,6 +112,7 @@ fun DashboardScreen(
     onLogTower: () -> Unit,
     onOpenDriveMode: () -> Unit,
     onOpenTowerLog: () -> Unit,
+    onOpenMiniWindow: (() -> Unit)?,
     onOpenSamsungNetworkInfo: (() -> Unit)?,
     onRequestPermissions: () -> Unit,
     onOpenLocationSettings: () -> Unit,
@@ -345,6 +346,7 @@ fun DashboardScreen(
                         onLogTower = onLogTower,
                         onOpenDriveMode = onOpenDriveMode,
                         onOpenTowerLog = onOpenTowerLog,
+                    onOpenMiniWindow = onOpenMiniWindow,
                         onOpenSamsungNetworkInfo = onOpenSamsungNetworkInfo,
                         activeTowerLabel = if (settings.privacyMode) null else activeTowerNote?.name,
                         onOpenCountySpectrum = {
@@ -1639,6 +1641,7 @@ private fun RfLookupToolsRow(
     onLogTower: () -> Unit,
     onOpenDriveMode: () -> Unit,
     onOpenTowerLog: () -> Unit,
+    onOpenMiniWindow: (() -> Unit)?,
     onOpenSamsungNetworkInfo: (() -> Unit)?,
     activeTowerLabel: String?,
     onOpenCountySpectrum: () -> Unit,
@@ -1784,6 +1787,9 @@ private fun RfLookupToolsRow(
         ) {
             TextToolButton("Driving Mode", RfColors.TextPrimary, onOpenDriveMode, Modifier.weight(1f))
             TextToolButton("Tower Log ($towerLogCount)", RfColors.TextPrimary, onOpenTowerLog, Modifier.weight(1f))
+            if (onOpenMiniWindow != null) {
+                TextToolButton("Mini Window", RfColors.TextPrimary, onOpenMiniWindow, Modifier.weight(1f))
+            }
         }
 
         Row(

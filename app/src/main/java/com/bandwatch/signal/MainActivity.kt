@@ -1,11 +1,13 @@
 package com.bandwatch.signal
 
 import android.Manifest
+import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Rational
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -28,6 +30,7 @@ import com.bandwatch.signal.service.SignalMonitorService
 import com.bandwatch.signal.ui.DashboardScreen
 import com.bandwatch.signal.ui.DriveModeScreen
 import com.bandwatch.signal.ui.MainViewModel
+import com.bandwatch.signal.ui.PipScreen
 import com.bandwatch.signal.ui.TowerLogScreen
 import com.bandwatch.signal.ui.theme.BandWatchTheme
 import com.bandwatch.signal.util.TowerLookupHelper
@@ -38,6 +41,8 @@ class MainActivity : ComponentActivity() {
 
     private val app: BandWatchApp
         get() = application as BandWatchApp
+
+    private var inPictureInPicture by mutableStateOf(false)
 
     private var pendingEnableNotificationAfterPermission = false
 
@@ -77,6 +82,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
 
+        inPictureInPicture = isInPictureInPictureMode
+        addOnPictureInPictureModeChangedListener { inPictureInPicture = it.isInPictureInPictureMode }
+
         setContent {
             BandWatchTheme {
                 val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
@@ -104,6 +112,10 @@ class MainActivity : ComponentActivity() {
                 var showDriveMode by rememberSaveable { mutableStateOf(false) }
                 var showTowerLog by rememberSaveable { mutableStateOf(false) }
 
+                if (inPictureInPicture) {
+                    PipScreen(snapshot = snapshot, showTowerIds = settings.showsTowerIds)
+                    return@BandWatchTheme
+                }
                 if (showDriveMode) {
                     val fix by viewModel.drivingFix.collectAsStateWithLifecycle()
                     LifecycleStartEffect(Unit) {
@@ -166,6 +178,11 @@ class MainActivity : ComponentActivity() {
                     },
                     onOpenDriveMode = { showDriveMode = true },
                     onOpenTowerLog = { showTowerLog = true },
+                    onOpenMiniWindow = if (packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+                        { openMiniWindow() }
+                    } else {
+                        null
+                    },
                     onRequestPermissions = { requestCorePermissions() },
                     onOpenLocationSettings = {
                         startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
@@ -228,6 +245,13 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         app.cellularRepository.release()
         super.onStop()
+    }
+
+    private fun openMiniWindow() {
+        val params = PictureInPictureParams.Builder().setAspectRatio(Rational(5, 4)).build()
+        if (!enterPictureInPictureMode(params)) {
+            Toast.makeText(this, "Allow picture-in-picture for BandWatch in Android settings", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun requestCorePermissions() {

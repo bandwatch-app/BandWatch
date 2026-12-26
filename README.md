@@ -17,6 +17,7 @@ Requires Android 10 or newer. Your phone may ask you to allow installs from your
 - **Status bar monitor:** an optional icon that keeps your band and signal in view while you use other apps.
 - **AT&T and Cricket site types:** a best guess at whether you are on a small cell or an indoor system.
 - **Driving Mode:** large band and signal for a phone on a car mount, with one big **Log Tower** button.
+- **Mini Window:** live band, signal and width in a floating window over your other apps.
 - **Tower Log:** each entry saves the time, GPS spot, maps link, carrier, bands, signal and eNB/gNB. Save or share it as a CSV.
 - **Tower notes and CellMapper links:** label the towers you know and look up the rest.
 - **Privacy Mode:** hides cell and location identifiers so you can share screenshots. Tap the eye at the top to switch it.

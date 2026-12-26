@@ -31,6 +31,7 @@ import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.NrSignal
 import com.bandwatch.signal.model.SimSlotInfo
+import com.bandwatch.signal.model.withConnectionWidth
 import com.bandwatch.signal.rf.DataSession
 import com.bandwatch.signal.rf.NetworkModeResolver
 import com.bandwatch.signal.rf.NetworkOwner
@@ -776,7 +777,7 @@ class CellularMonitorRepository(
             modeReason = reason,
             dataNetworkTypeName = NetworkModeResolver.networkTypeName(effectiveDataType),
             overrideNetworkTypeName = NetworkModeResolver.overrideNetworkTypeName(latestOverrideNetworkType),
-            primaryCell = resolution.primaryCell,
+            primaryCell = resolution.primaryCell?.withConnectionWidth(latestCarrierBandwidthsKhz),
             secondaryCells = resolution.secondaryCells,
             neighborCells = resolution.neighborCells,
             carrierBandwidthsKhz = latestCarrierBandwidthsKhz,
