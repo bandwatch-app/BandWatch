@@ -3,6 +3,7 @@ package com.bandwatch.signal.rf
 import com.bandwatch.signal.model.BandInfo
 import com.bandwatch.signal.model.DuplexMode
 import com.bandwatch.signal.model.SignalQuality
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -253,6 +254,13 @@ object RfBandLookup {
         }
 
         return null to emptyList()
+    }
+
+    /** Shorter form for the notification: "2.355 GHz". Low bands stay in MHz, as in "739.0 MHz". */
+    fun formatFrequencyGhz(freqMhz: Double?): String? {
+        if (freqMhz == null || freqMhz < 1000.0) return formatFrequencyMhz(freqMhz)
+        val digits = String.format(Locale.US, "%.3f", freqMhz / 1000.0).trimEnd('0')
+        return (if (digits.endsWith('.')) "${digits}0" else digits) + " GHz"
     }
 
     fun formatFrequencyMhz(freqMhz: Double?): String? {

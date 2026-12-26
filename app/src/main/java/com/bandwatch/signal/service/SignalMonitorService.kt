@@ -238,7 +238,7 @@ class SignalMonitorService : Service() {
                 add("LTE ${lte.bandSummary}$lteDbm")
             } else {
                 preferred?.frequencyMhz?.let {
-                    RfBandLookup.formatFrequencyMhz(it)?.let { freq -> add(freq) }
+                    RfBandLookup.formatFrequencyGhz(it)?.let { freq -> add(freq) }
                 }
                 if (snapshot.modemHidNrCellInNsa) {
                     add(snapshot.hiddenNrSignal?.rsrpDbm?.let { "5G NSA ($it dBm)" } ?: "5G NSA")

@@ -96,5 +96,9 @@ class RfBandLookupTest {
         assertEquals("TA 3 (~0.15 mi)", RfBandLookup.formatTimingAdvance(3))
         assertEquals("3809.28 MHz", RfBandLookup.formatFrequencyMhz(3809.28))
         assertEquals("2127.5 MHz", RfBandLookup.formatFrequencyMhz(2127.5))
+        assertEquals("2.355 GHz", RfBandLookup.formatFrequencyGhz(2355.0))
+        assertEquals("1.98 GHz", RfBandLookup.formatFrequencyGhz(1980.0))
+        assertEquals("2.0 GHz", RfBandLookup.formatFrequencyGhz(2000.0))
+        assertEquals("739.0 MHz", RfBandLookup.formatFrequencyGhz(739.0))
     }
 }
