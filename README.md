@@ -19,7 +19,7 @@ Requires Android 10 or newer. Your phone may ask you to allow installs from your
 - **Driving Mode:** large band and signal for a phone on a car mount, with one big **Log Tower** button.
 - **Tower Log:** each entry saves the time, GPS spot, maps link, carrier, bands, signal and eNB/gNB. Save or share it as a CSV.
 - **Tower notes and CellMapper links:** label the towers you know and look up the rest.
-- **Privacy Mode:** hides cell and location identifiers so you can share screenshots.
+- **Privacy Mode:** hides cell and location identifiers so you can share screenshots. Tap the eye at the top to switch it.
 
 ## Privacy
 Signal readings and your Tower Log stay on your phone unless you export or share them. BandWatch goes online when you open County Spectrum, to refresh FCC data and, if the maps in the app can't place you, to look up your county, when you follow a link such as CellMapper, or when you tap **Wake 5G**, which downloads up to 100 MB from Cloudflare's speed test over mobile data.

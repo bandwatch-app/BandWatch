@@ -38,7 +38,7 @@
    - **Status bar monitor (`SignalMonitorService.kt`):** Must completely remove the notification (`stopForeground(STOP_FOREGROUND_REMOVE)` + `cancel(NOTIFICATION_ID)`) when toggled OFF, and throttle updates cleanly so the icon never freezes on Samsung.
    - **Keep the dashboard compact:** the mode and carrier share one line on NSA as they do on LTE, so don't repeat the bands there. The `RSRQ/SINR` toggle shares each band's last line.
 3. **Privacy Mode:**
-   - Toggle lives inside **Settings** (no top-bar eye icon, no `"PRIVATE"` badge on screen).
+   - The eye button in the top bar and the switch in **Settings** both toggle it. The eye is crossed out and purple while it is on. No `"PRIVATE"` badge on screen.
    - Hides `PCI`, `TAC`, `eNB`/`gNB`, `Cell ID`/`GCI`/`NCI`, `TA distance`, neighbor PCIs, and personal saved **Tower Labels / Notes** (e.g. `"Home Site"`).
    - **Keep eNB/gNB visible** is a second switch, off by default and shown only in Privacy Mode. It brings back just the tower ID on the dashboard, notification, Driving Mode and Tower Log.
    - Keep the bottom **`County Spectrum`**, **`CellMapper`**, **`Copy GPS`**, and generic **`Tower Note`** buttons visible in Privacy Mode.
