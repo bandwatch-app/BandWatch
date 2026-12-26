@@ -188,6 +188,15 @@ fun DashboardScreen(
                             )
                         }
                     }
+                    IconButton(onClick = { onTogglePrivacyMode(!settings.privacyMode) }) {
+                        Icon(
+                            painter = painterResource(
+                                if (settings.privacyMode) R.drawable.ic_visibility_off else R.drawable.ic_visibility
+                            ),
+                            contentDescription = if (settings.privacyMode) "Turn off Privacy Mode" else "Turn on Privacy Mode",
+                            tint = if (settings.privacyMode) RfColors.LegacyPurple else RfColors.TextSecondary
+                        )
+                    }
                     IconButton(onClick = onRefreshNow) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,

@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
@@ -119,6 +120,7 @@ class ScreensTest {
         settings: AppSettings = AppSettings(),
         traffic: TrafficProgress? = null,
         onToggleTraffic: () -> Unit = {},
+        onTogglePrivacyMode: (Boolean) -> Unit = {},
         onSamsung: () -> Unit = {}
     ) {
         DashboardScreen(
@@ -142,7 +144,7 @@ class ScreensTest {
             onChangeIconMode = {},
             onChangeRefreshInterval = {},
             onToggleKeepScreenOn = {},
-            onTogglePrivacyMode = {},
+            onTogglePrivacyMode = onTogglePrivacyMode,
             onToggleTowerIdsInPrivacyMode = {},
             onSaveTowerNote = { _, _, _ -> },
             onDeleteTowerNote = {},
@@ -198,6 +200,23 @@ class ScreensTest {
         }
         assertEquals(1, bounds("eNB 100000/8").size)
         compose.onNodeWithText("TAC", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun eyeButtonTogglesPrivacyMode() {
+        val settings = mutableStateOf(AppSettings())
+        show("dashboard_eye") {
+            Dashboard(
+                cricket,
+                settings = settings.value,
+                onTogglePrivacyMode = { settings.value = settings.value.copy(privacyMode = it) }
+            )
+        }
+        compose.onNodeWithText("eNB", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Turn on Privacy Mode").performClick()
+        compose.onNodeWithText("eNB", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Turn off Privacy Mode").performClick()
+        compose.onNodeWithText("eNB", substring = true).assertIsDisplayed()
     }
 
     @Test
