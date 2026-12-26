@@ -47,7 +47,7 @@ class MarketVendorsTest {
     fun everyCountyInTheStatesHasAVendor() {
         val missing = counties.filter { it.fips.take(2).toInt() <= 56 }.filter { county ->
             listOf(NetworkOwner.ATT, NetworkOwner.T_MOBILE, NetworkOwner.VERIZON).any { owner ->
-                vendors.label(county.fips, owner) == null && !(county.stateCode == "AK" && owner == NetworkOwner.T_MOBILE)
+                vendors.label(county.fips, owner) == null && !(county.fips.startsWith("02") && owner == NetworkOwner.T_MOBILE)
             }
         }
         assertTrue("$missing", counties.size > 3_000 && missing.isEmpty())
