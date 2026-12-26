@@ -32,12 +32,13 @@
      - `n41` → **`2.5 GHz EBS / BRS`**
    - **AT&T / Cricket site badge:** Keep `CarrierSiteClassifier.kt` showing `ATT iDAS`, `ATT SC`, etc. on AT&T/Cricket (`310-410` / `313-100`).
    - **Status bar monitor (`SignalMonitorService.kt`):** Must completely remove the notification (`stopForeground(STOP_FOREGROUND_REMOVE)` + `cancel(NOTIFICATION_ID)`) when toggled OFF, and throttle updates cleanly so the icon never freezes on Samsung.
+   - **Keep the dashboard compact:** the mode and carrier share one line on NSA as they do on LTE, so don't repeat the bands there. The `RSRQ/SINR` toggle shares each band's last line.
 3. **Privacy Mode:**
    - Toggle lives inside **Settings** (no top-bar eye icon, no `"PRIVATE"` badge on screen).
    - Hides `PCI`, `TAC`, `eNB`/`gNB`, `Cell ID`/`GCI`/`NCI`, `TA distance`, neighbor PCIs, and personal saved **Tower Labels / Notes** (e.g. `"Home Site"`).
    - Keep the bottom **`County Spectrum`**, **`CellMapper`**, **`Copy GPS`**, and generic **`Tower Note`** buttons visible in Privacy Mode.
 4. **County Spectrum Rules:**
-   - **Opens with only the current carrier** (`CountySpectrumSheet.kt`, `CarrierSpectrum.kt`): one list of bands for the network owner, lowest frequency first. Other carriers and the map sit behind the small **Compare** and **Map** buttons, both off by default. Compare lists every band with each carrier's MHz side by side. The owner wants that data within reach but found it cluttered on the main view, so keep it there.
+   - **Opens with only the current carrier** (`CountySpectrumSheet.kt`, `CarrierSpectrum.kt`): one list of bands for the network owner, lowest frequency first. Other carriers and the map sit behind the small **Compare** and **Map** buttons, both off by default. Compare shows one line of totals per carrier, and tapping a carrier lists its bands. The owner tried a table of every band for every carrier (`v2.6.9`) and found it messy. The owner wants that data within reach but found it cluttered on the main view, so keep it there.
    - **The map covers every state** (`SpectrumMap.kt`, `CountyShapes.kt`): outlines are in `app/src/main/assets/county_shapes`, built by `tools/build_county_shapes.py`. Colors come from the same rows as the county screen, so the two always agree. Connecticut's outlines are its old counties; the FCC data has both those and the newer planning regions.
    - **Every state has holdings and leases** from one builder, `tools/us_spectrum/build.py`, in one format (`StateSpectrum.kt`). A lease adds only the MHz the carrier doesn't already hold. The license holder keeps its MHz too, with a note that it leases them out.
    - **Networks outside the US** get a notice that this is a US-only feature, and no data is loaded.

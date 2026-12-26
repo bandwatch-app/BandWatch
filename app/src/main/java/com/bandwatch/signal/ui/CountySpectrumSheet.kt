@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -19,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -54,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bandwatch.signal.data.CarrierSpectrum
 import com.bandwatch.signal.data.FccSpectrumUiState
-import com.bandwatch.signal.data.PhoneBand
 import com.bandwatch.signal.data.SpectrumFormat
 import com.bandwatch.signal.data.SpectrumRow
 import com.bandwatch.signal.data.SpectrumTier
@@ -237,8 +235,7 @@ private fun SpectrumDetails(
     }
 
     if (rows.isEmpty()) return
-    // The comparison already lists every band.
-    if (!comparing) SpectrumTier.entries.forEach { tier ->
+    SpectrumTier.entries.forEach { tier ->
         val tierRows = rows.filter { it.band.tier == tier }
         if (tierRows.isNotEmpty()) {
             Row(
@@ -261,8 +258,7 @@ private fun SpectrumDetails(
     }
 
     Text(
-        text = "What carriers are licensed for or lease here. Towers may use less." +
-            (if (comparing) "" else " Tap a band for details.") +
+        text = "What carriers are licensed for or lease here. Towers may use less. Tap a band for details." +
             spectrum?.let { " FCC data from ${it.updated}." }.orEmpty(),
         fontSize = 11.sp,
         lineHeight = 15.sp,
@@ -323,93 +319,93 @@ internal fun SpectrumChip(label: String, selected: Boolean, onClick: () -> Unit)
     )
 }
 
-/** Every band in the county, with each carrier's download MHz side by side. */
+/** One line for each carrier, most spectrum first. A tap lists that carrier's bands. */
 @Composable
 private fun CarrierComparison(spectrum: StateSpectrum, fips: String, current: NetworkOwner) {
-    // The phone's carrier comes first.
-    val carriers = remember(current) { listOf(current) + NetworkOwner.entries.filter { it != current } }
-    val rows = remember(spectrum, fips, carriers) {
-        carriers.map { carrier -> CarrierSpectrum.rows(spectrum, fips, carrier).associateBy { it.band } }
+    val carriers = remember(spectrum, fips) {
+        NetworkOwner.entries.map { it to CarrierSpectrum.rows(spectrum, fips, it) }
+            .sortedByDescending { (_, rows) -> CarrierSpectrum.totals(rows).sub6 }
     }
-    val totals = remember(rows) { rows.map { CarrierSpectrum.totals(it.values.toList()) } }
+    var expanded by rememberSaveable { mutableStateOf<NetworkOwner?>(null) }
 
-    Column(modifier = Modifier.padding(top = 12.dp)) {
-        ComparisonLine("Download MHz", "", carriers.map { it.label }, colors = carriers.map { networkColor(it) ?: RfColors.LegacyPurple })
-        ComparisonLine("Total", "without mmWave", totals.map { SpectrumFormat.mhz(it.sub6) }, bold = true)
-        SpectrumTier.entries.forEach { tier ->
-            val bands = PhoneBand.entries.filter { band -> band.tier == tier && rows.any { band in it } }
-            if (bands.isEmpty()) return@forEach
-            Spacer(Modifier.height(14.dp))
+    Column(modifier = Modifier.padding(top = 8.dp)) {
+        ComparisonLine(listOf("Total", "Low", "Mid", "mmWave"), RfColors.TextMuted, FontWeight.Normal) {
+            Text("Download MHz", fontSize = 11.sp, color = RfColors.TextMuted)
+        }
+        carriers.forEach { (carrier, rows) ->
+            val totals = CarrierSpectrum.totals(rows)
+            HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
             ComparisonLine(
-                title = tier.label,
-                subtitle = "",
-                values = totals.map {
-                    when (tier) {
-                        SpectrumTier.LOW -> it.low
-                        SpectrumTier.MID -> it.mid
-                        SpectrumTier.MMWAVE -> it.mmWave
-                    }
-                }.map(SpectrumFormat::mhz),
-                bold = true
-            )
-            bands.forEach { band ->
-                ComparisonLine(
-                    title = band.label,
-                    subtitle = band.description,
-                    values = rows.map { carrier ->
-                        carrier[band]?.let { if (it.dl > 0.001) SpectrumFormat.mhz(it.dl) else "UL" } ?: "–"
-                    }
+                values = listOf(totals.sub6, totals.low, totals.mid, totals.mmWave).map(SpectrumFormat::mhz),
+                color = RfColors.TextPrimary,
+                weight = if (carrier == current) FontWeight.Bold else FontWeight.Normal,
+                modifier = Modifier.clickable(
+                    onClickLabel = if (expanded == carrier) "Hide bands" else "Show bands"
+                ) { expanded = carrier.takeIf { it != expanded } }
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(networkColor(carrier) ?: RfColors.LegacyPurple))
+                Text(
+                    text = carrier.label,
+                    fontSize = 14.sp,
+                    fontWeight = if (carrier == current) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1
                 )
+                Icon(
+                    imageVector = if (expanded == carrier) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = RfColors.TextMuted,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            if (expanded == carrier) {
+                Column(modifier = Modifier.padding(start = 16.dp)) {
+                    if (rows.isEmpty()) {
+                        Text(
+                            text = "No licenses found in this county.",
+                            fontSize = 12.sp,
+                            color = RfColors.TextSecondary,
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+                    }
+                    rows.forEach { SpectrumBandRow(it) }
+                }
             }
         }
         Text(
-            text = "Includes spectrum each carrier leases." +
-                if (rows.any { carrier -> carrier.values.any { it.dl <= 0.001 } }) " UL means upload only." else "",
+            text = "Total leaves out mmWave. Tap a carrier for its bands.",
             fontSize = 11.sp,
             color = RfColors.TextMuted,
-            modifier = Modifier.padding(top = 8.dp)
+            modifier = Modifier.padding(top = 4.dp)
         )
     }
 }
 
 @Composable
 private fun ComparisonLine(
-    title: String,
-    subtitle: String,
     values: List<String>,
-    bold: Boolean = false,
-    /** Given only for the heading. */
-    colors: List<Color>? = null
+    color: Color,
+    weight: FontWeight,
+    modifier: Modifier = Modifier,
+    name: @Composable () -> Unit
 ) {
-    val weight = if (bold || colors != null) FontWeight.Bold else FontWeight.Normal
-    Row(
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1.75f)) {
-            Text(
-                text = title,
-                fontSize = if (colors != null) 11.sp else 13.sp,
-                fontWeight = if (colors != null) FontWeight.Normal else FontWeight.Bold,
-                color = if (colors != null) RfColors.TextMuted else RfColors.TextPrimary,
-                maxLines = 1
-            )
-            if (subtitle.isNotEmpty()) Text(subtitle, fontSize = 11.sp, color = RfColors.TextMuted, maxLines = 1)
-        }
-        values.forEachIndexed { index, value ->
+    Row(modifier = modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.weight(1.7f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) { name() }
+        values.forEach { value ->
             Text(
                 text = value,
-                fontSize = if (colors != null) 11.sp else 13.sp,
+                fontSize = if (color == RfColors.TextMuted) 11.sp else 13.sp,
                 fontWeight = weight,
-                color = colors?.get(index) ?: if (value == "–") RfColors.TextMuted else RfColors.TextPrimary,
+                color = color,
                 textAlign = TextAlign.End,
                 maxLines = 1,
-                softWrap = false,
                 modifier = Modifier.weight(1f)
             )
         }
     }
-    HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
 }
 
 @Composable

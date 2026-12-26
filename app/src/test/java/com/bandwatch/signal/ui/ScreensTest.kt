@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -37,6 +38,7 @@ import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.DuplexMode
 import com.bandwatch.signal.model.NetworkTech
+import com.bandwatch.signal.model.SimSlotInfo
 import com.bandwatch.signal.ui.theme.BandWatchTheme
 import com.bandwatch.signal.ui.theme.RfColors
 import java.io.File
@@ -109,45 +111,78 @@ class ScreensTest {
         }
     }
 
+    @Composable
+    private fun Dashboard(snapshot: CellularSnapshot, settings: AppSettings = AppSettings(), onSamsung: () -> Unit = {}) {
+        DashboardScreen(
+            snapshot = snapshot,
+            settings = settings,
+            fccSpectrumState = FccSpectrumUiState.Idle,
+            towerNotes = emptyMap(),
+            towerLogCount = 3,
+            onLogTower = {},
+            onOpenDriveMode = {},
+            onOpenTowerLog = {},
+            onOpenSamsungNetworkInfo = onSamsung,
+            onRequestPermissions = {},
+            onOpenLocationSettings = {},
+            onRefreshNow = {},
+            onSelectSim = {},
+            onSelectAutoSim = {},
+            onToggleNotification = {},
+            onChangeIconMode = {},
+            onChangeRefreshInterval = {},
+            onToggleKeepScreenOn = {},
+            onTogglePrivacyMode = {},
+            onSaveTowerNote = { _, _, _ -> },
+            onDeleteTowerNote = {},
+            onLoadFccSpectrum = {},
+            onSelectSpectrumCounty = {},
+            onOpenCellMapper = {},
+            onOpenExternalUrl = {},
+            onCopyText = { _, _, _ -> }
+        )
+    }
+
+    private val cricket = hiddenNr.copy(
+        operatorName = "AT&T",
+        phoneCarrierName = "cricket",
+        plmn = "310-410",
+        carrierBandwidthsKhz = listOf(10_000, 20_000, 10_000, 10_000, 15_000)
+    )
+
+    private fun bounds(text: String) =
+        compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+
+    @Test
+    fun dashboardKeepsNsaCompact() {
+        show("dashboard_nsa") {
+            Dashboard(
+                snapshot = cricket.copy(
+                    secondaryCells = listOf(nr),
+                    modemHidNrCellInNsa = false,
+                    simSlots = listOf(
+                        SimSlotInfo(1, 0, "Visible", "Visible", isDefaultData = false),
+                        SimSlotInfo(2, 1, "Cricket", "cricket", isDefaultData = true)
+                    ),
+                    activeSubId = 2
+                ),
+                settings = AppSettings(privacyMode = true)
+            )
+        }
+        // The carrier shares the mode's line, and the details toggle shares each band's last line.
+        assertEquals(bounds("5G NSA").single().center.y, bounds("cricket • AT&T 310-410").single().center.y, 6f)
+        val toggles = bounds("RSRQ/SINR")
+        val lines = bounds("5xCA 10+20+10+10+15 MHz") + bounds("DL 1980.0 MHz  •  EARFCN 1100")
+        assertEquals(2, toggles.size)
+        assertEquals(2, lines.size)
+        toggles.zip(lines).forEach { (toggle, line) -> assertEquals(line.center.y, toggle.center.y, 8f) }
+        compose.onNodeWithText("Log Tower").assertIsDisplayed()
+    }
+
     @Test
     fun dashboardShowsCarrierBesideMode() {
         var samsungTaps = 0
-        show("dashboard") {
-            DashboardScreen(
-                snapshot = hiddenNr.copy(
-                    isWifiCalling = true,
-                    operatorName = "AT&T",
-                    phoneCarrierName = "cricket",
-                    plmn = "310-410",
-                    carrierBandwidthsKhz = listOf(10_000, 20_000, 10_000, 10_000, 15_000)
-                ),
-                settings = AppSettings(),
-                fccSpectrumState = FccSpectrumUiState.Idle,
-                towerNotes = emptyMap(),
-                towerLogCount = 3,
-                onLogTower = {},
-                onOpenDriveMode = {},
-                onOpenTowerLog = {},
-                onOpenSamsungNetworkInfo = { samsungTaps++ },
-                onRequestPermissions = {},
-                onOpenLocationSettings = {},
-                onRefreshNow = {},
-                onSelectSim = {},
-                onSelectAutoSim = {},
-                onToggleNotification = {},
-                onChangeIconMode = {},
-                onChangeRefreshInterval = {},
-                onToggleKeepScreenOn = {},
-                onTogglePrivacyMode = {},
-                onSaveTowerNote = { _, _, _ -> },
-                onDeleteTowerNote = {},
-                onLoadFccSpectrum = {},
-                onSelectSpectrumCounty = {},
-                onOpenCellMapper = {},
-                onOpenExternalUrl = {},
-                onCopyText = { _, _, _ -> }
-            )
-        }
+        show("dashboard") { Dashboard(cricket.copy(isWifiCalling = true)) { samsungTaps++ } }
         compose.onNodeWithText("cricket • AT&T 310-410").assertIsDisplayed()
         compose.onNodeWithText("5xCA 10+20+10+10+15 MHz").assertIsDisplayed()
         compose.onNodeWithText("Wi-Fi Calling (IWLAN)").assertIsDisplayed()
@@ -244,9 +279,10 @@ class ScreensTest {
     fun countySpectrumComparesCarriersOnRequest() {
         show("county_compare") { Spectrum(texas, "AT&T", "310-410") }
         compose.onNodeWithText("Compare").performClick()
-        listOf("AT&T", "Verizon", "T-Mobile", "EchoStar", "B13", "B41 / n41").forEach {
-            compose.onNodeWithText(it).assertExists()
-        }
+        compose.onNodeWithText("T-Mobile").assertIsDisplayed()
+        compose.onNodeWithText("B13").assertDoesNotExist()
+        compose.onNodeWithText("Verizon").performClick()
+        compose.onNodeWithText("B13").assertExists()
         save("county_compare")
         compose.onNodeWithText("Compare").performClick()
         compose.onNodeWithText("Verizon").assertDoesNotExist()
