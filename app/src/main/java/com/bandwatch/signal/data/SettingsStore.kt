@@ -39,7 +39,8 @@ class SettingsStore(context: Context) {
             statusBarIconMode = iconMode,
             refreshIntervalSeconds = prefs.getInt(KEY_REFRESH_SECONDS, 2).coerceIn(1, 10),
             keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, false),
-            privacyMode = prefs.getBoolean(KEY_PRIVACY_MODE, false)
+            privacyMode = prefs.getBoolean(KEY_PRIVACY_MODE, false),
+            towerIdsInPrivacyMode = prefs.getBoolean(KEY_TOWER_IDS_IN_PRIVACY_MODE, false)
         )
     }
 
@@ -69,6 +70,11 @@ class SettingsStore(context: Context) {
         _settings.value = _settings.value.copy(privacyMode = enabled)
     }
 
+    fun setTowerIdsInPrivacyMode(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_TOWER_IDS_IN_PRIVACY_MODE, enabled).apply()
+        _settings.value = _settings.value.copy(towerIdsInPrivacyMode = enabled)
+    }
+
     companion object {
         private const val PREFS_NAME = "bandwatch_settings"
         private const val KEY_NOTIFICATION_ENABLED = "notification_enabled"
@@ -77,5 +83,6 @@ class SettingsStore(context: Context) {
         private const val KEY_REFRESH_SECONDS = "refresh_interval_seconds"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         private const val KEY_PRIVACY_MODE = "privacy_mode"
+        private const val KEY_TOWER_IDS_IN_PRIVACY_MODE = "tower_ids_in_privacy_mode"
     }
 }

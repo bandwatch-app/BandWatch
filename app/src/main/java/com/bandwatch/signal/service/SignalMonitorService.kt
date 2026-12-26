@@ -20,7 +20,6 @@ import com.bandwatch.signal.MainActivity
 import com.bandwatch.signal.R
 import com.bandwatch.signal.model.AppSettings
 import com.bandwatch.signal.model.CellularSnapshot
-import com.bandwatch.signal.rf.RfBandLookup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -220,32 +219,11 @@ class SignalMonitorService : Service() {
         settings: AppSettings
     ): NotificationRenderKey {
         val preferred = snapshot.preferredStatusCell
-        val primary = snapshot.primaryCell
-        val secondary = snapshot.secondaryCell
 
         val preferredBand = preferred?.bandSummary ?: snapshot.combinedBandText
         val preferredDbmText = snapshot.displaySignalDbm?.let { "$it dBm" } ?: "-- dBm"
         val title = "${snapshot.mode.badge}  •  $preferredBand  •  $preferredDbmText"
 
-        val isNsaWithVisibleNr = secondary != null && primary != null && preferred == secondary
-
-        val bodyParts = buildList {
-            add(snapshot.operatorName)
-            snapshot.siteTypeBadge?.let { add(it) }
-            if (isNsaWithVisibleNr) {
-                val lte = primary!!
-                val lteDbm = lte.primarySignalDbm?.let { " ($it dBm)" } ?: ""
-                add("LTE ${lte.bandSummary}$lteDbm")
-            } else {
-                preferred?.frequencyMhz?.let {
-                    RfBandLookup.formatFrequencyGhz(it)?.let { freq -> add(freq) }
-                }
-                if (snapshot.modemHidNrCellInNsa) {
-                    add(snapshot.hiddenNrSignal?.rsrpDbm?.let { "5G NSA ($it dBm)" } ?: "5G NSA")
-                }
-            }
-        }
-        val compactBody = bodyParts.joinToString(" • ")
         val (iconTop, iconBottom) = StatusBarIconRenderer.resolveIconLines(
             snapshot = snapshot,
             mode = settings.statusBarIconMode
@@ -253,7 +231,7 @@ class SignalMonitorService : Service() {
 
         return NotificationRenderKey(
             title = title,
-            body = compactBody,
+            body = StatusText.body(snapshot, settings.showsTowerIds),
             iconTop = iconTop,
             iconBottom = iconBottom
         )
@@ -303,6 +281,7 @@ class SignalMonitorService : Service() {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(key.title)
             .setContentText(key.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(key.body))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)

@@ -122,6 +122,7 @@ fun DashboardScreen(
     onChangeRefreshInterval: (Int) -> Unit,
     onToggleKeepScreenOn: (Boolean) -> Unit,
     onTogglePrivacyMode: (Boolean) -> Unit,
+    onToggleTowerIdsInPrivacyMode: (Boolean) -> Unit,
     onSaveTowerNote: (TowerSiteIdentity, String, String) -> Unit,
     onDeleteTowerNote: (String) -> Unit,
     onLoadFccSpectrum: () -> Unit,
@@ -282,6 +283,7 @@ fun DashboardScreen(
                             roleTag = carrierRoleTag(cell, snapshot, isNsa),
                             snapshot = snapshot,
                             privacyMode = settings.privacyMode,
+                            showTowerIds = settings.showsTowerIds,
                             isFirstSection = idx == 0,
                             expanded = expandedCarrierKey == carrierKey,
                             onToggleExpand = {
@@ -359,7 +361,8 @@ fun DashboardScreen(
             onChangeIconMode = onChangeIconMode,
             onChangeRefreshInterval = onChangeRefreshInterval,
             onToggleKeepScreenOn = onToggleKeepScreenOn,
-            onTogglePrivacyMode = onTogglePrivacyMode
+            onTogglePrivacyMode = onTogglePrivacyMode,
+            onToggleTowerIdsInPrivacyMode = onToggleTowerIdsInPrivacyMode
         )
     }
 
@@ -484,6 +487,7 @@ private fun MinimalCarrierSection(
     roleTag: String,
     snapshot: CellularSnapshot,
     privacyMode: Boolean,
+    showTowerIds: Boolean,
     isFirstSection: Boolean,
     expanded: Boolean,
     onToggleExpand: () -> Unit
@@ -598,16 +602,16 @@ private fun MinimalCarrierSection(
             }
         }
 
-        // Row 4: Tower identity + TAC + TA distance (completely omitted in Privacy Mode)
-        val towerPairs = if (privacyMode) {
-            emptyList()
-        } else {
-            buildList {
+        // Row 4: Tower identity + TAC + TA distance (Privacy Mode hides these, and can keep the tower ID)
+        val towerPairs = buildList {
+            if (showTowerIds) {
                 if (cell.tech == NetworkTech.LTE && cell.enbId != null && cell.sectorId != null) {
                     add("eNB" to "${cell.enbId}/${cell.sectorId}")
-                } else if (cell.tech == NetworkTech.NR && cell.gnbId24 != null) {
-                    add("gNB" to cell.gnbId24.toString())
+                } else if (cell.tech == NetworkTech.NR && cell.gnbId != null) {
+                    add("gNB" to cell.gnbId.toString())
                 }
+            }
+            if (!privacyMode) {
                 cell.tac?.let { add("TAC" to it.toString()) }
                 RfBandLookup.formatTimingAdvance(cell.timingAdvance)?.let { add("" to it) }
                 if (cell.tech == NetworkTech.LTE && cell.timingAdvance == null) {
@@ -1322,7 +1326,8 @@ private fun SettingsBottomSheet(
     onChangeIconMode: (StatusBarIconMode) -> Unit,
     onChangeRefreshInterval: (Int) -> Unit,
     onToggleKeepScreenOn: (Boolean) -> Unit,
-    onTogglePrivacyMode: (Boolean) -> Unit
+    onTogglePrivacyMode: (Boolean) -> Unit,
+    onToggleTowerIdsInPrivacyMode: (Boolean) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -1374,6 +1379,35 @@ private fun SettingsBottomSheet(
                         checkedTrackColor = RfColors.LegacyPurple
                     )
                 )
+            }
+            if (settings.privacyMode) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Keep eNB/gNB visible",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = RfColors.TextPrimary
+                        )
+                        Text(
+                            text = "Shows the tower ID in Privacy Mode, including in the pull-down notification",
+                            fontSize = 12.sp,
+                            color = RfColors.TextSecondary
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Switch(
+                        checked = settings.towerIdsInPrivacyMode,
+                        onCheckedChange = onToggleTowerIdsInPrivacyMode,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color(0xFF140B26),
+                            checkedTrackColor = RfColors.LegacyPurple
+                        )
+                    )
+                }
             }
 
             // Status bar notification

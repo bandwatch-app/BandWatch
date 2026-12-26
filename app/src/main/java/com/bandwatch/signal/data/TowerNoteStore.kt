@@ -115,9 +115,9 @@ class TowerNoteStore(context: Context) {
                     plmn = cleanPlmn,
                     carrierName = carrierName
                 )
-                cell.tech == NetworkTech.NR && cell.gnbId24 != null -> TowerSiteIdentity(
-                    siteKey = "$plmnPrefix:GNB:${cell.gnbId24}",
-                    siteIdLabel = "gNB ${cell.gnbId24}",
+                cell.tech == NetworkTech.NR && cell.gnbId != null -> TowerSiteIdentity(
+                    siteKey = "$plmnPrefix:GNB:${cell.gnbId}",
+                    siteIdLabel = "gNB ${cell.gnbId}",
                     plmn = cleanPlmn,
                     carrierName = carrierName
                 )

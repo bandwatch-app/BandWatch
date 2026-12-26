@@ -88,7 +88,7 @@ class CellInfoParserTest {
         assertEquals(CellConnectionRole.SECONDARY_SERVING, cell.role)
         assertEquals("n77", cell.band?.label)
         assertEquals(3709.92, cell.frequencyMhz!!, 0.01)
-        assertEquals(5_000L, cell.gnbId24)
+        assertEquals(5_000L, cell.gnbId)
         assertEquals(-104, cell.rsrpDbm)
     }
 

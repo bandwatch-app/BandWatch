@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
                     DriveModeScreen(
                         snapshot = snapshot,
                         privacyMode = settings.privacyMode,
+                        showTowerIds = settings.showsTowerIds,
                         hasGps = fix?.let { snapshot.timestampMs - it.timestampMs < 10_000 } == true,
                         logCount = towerLog.size,
                         onLog = { viewModel.logTower() },
@@ -120,6 +121,7 @@ class MainActivity : ComponentActivity() {
                     TowerLogScreen(
                         sightings = towerLog,
                         privacyMode = settings.privacyMode,
+                        showTowerIds = settings.showsTowerIds,
                         onSaveCsv = { saveCsvLauncher.launch(MainViewModel.TOWER_LOG_FILE_NAME) },
                         onShareCsv = { viewModel.shareTowerLogCsv() },
                         onSetNote = { id, note -> viewModel.setTowerLogNote(id, note) },
@@ -169,6 +171,7 @@ class MainActivity : ComponentActivity() {
                     onChangeRefreshInterval = { sec -> viewModel.setRefreshIntervalSeconds(sec) },
                     onToggleKeepScreenOn = { keepOn -> viewModel.setKeepScreenOn(keepOn) },
                     onTogglePrivacyMode = { enabled -> viewModel.setPrivacyMode(enabled) },
+                    onToggleTowerIdsInPrivacyMode = { enabled -> viewModel.setTowerIdsInPrivacyMode(enabled) },
                     onSaveTowerNote = { identity, name, note ->
                         viewModel.saveTowerNote(identity, name, note)
                     },

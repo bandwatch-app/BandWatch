@@ -55,7 +55,10 @@ data class TowerSighting(
         .firstNotNullOfOrNull { cell -> RSRP_TEXT.find(cell)?.groupValues?.get(1)?.toIntOrNull() }
 
     val siteLabel: String?
-        get() = enbId?.let { "eNB $it" } ?: gnbId?.let { "gNB $it" } ?: cellId?.let { "Cell $it" }
+        get() = towerIdLabel ?: cellId?.let { "Cell $it" }
+
+    val towerIdLabel: String?
+        get() = enbId?.let { "eNB $it" } ?: gnbId?.let { "gNB $it" }
 
     /** Adds the fix, unless it is too old or too new to be where this sighting happened. */
     fun withFix(fix: GeoFix?): TowerSighting =
@@ -78,7 +81,7 @@ data class TowerSighting(
         fun from(snapshot: CellularSnapshot, timeMs: Long, id: Long = timeMs): TowerSighting {
             val serving = snapshot.activeServingCells
             val lte = serving.firstOrNull { it.enbId != null }
-            val nr = serving.firstOrNull { it.gnbId24 != null }
+            val nr = serving.firstOrNull { it.gnbId != null }
             val hiddenNr = if (snapshot.modemHidNrCellInNsa) {
                 "NR band hidden" + (snapshot.hiddenNrSignal?.rsrpDbm?.let { " RSRP $it" } ?: "")
             } else {
@@ -92,7 +95,7 @@ data class TowerSighting(
                 network = snapshot.mode.badge,
                 enbId = lte?.enbId?.toLong(),
                 sectorId = lte?.sectorId?.toLong(),
-                gnbId = nr?.gnbId24,
+                gnbId = nr?.gnbId,
                 cellId = snapshot.primaryCell?.cellId,
                 tac = snapshot.primaryCell?.tac?.toLong(),
                 bands = snapshot.combinedBandText,

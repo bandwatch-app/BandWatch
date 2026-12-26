@@ -19,6 +19,7 @@
    - **Data session warning** (`DataSession.kt`): a red line under the mode when there's signal but no working mobile data for 4 seconds. It stays quiet on Wi-Fi and for the SIM that doesn't have data.
    - **Band Combos** (`*#0011#`) shows only on Samsung phones. It opens the dialer with `*#0011` and the user taps the last `#`, because Samsung lets only its own apps open that screen.
    - **Phone name and network owner:** the status ribbon shows both, such as `cricket • AT&T 310-410`. `NetworkOwner.kt` gets the owner from the PLMN. SIM buttons keep the names from the phone. Other places, such as the Tower Log, show the owner. The logo, carrier name and divider take a subtle brand color. Signal values keep their own quality colors.
+   - **Tower ID** (`eNB`, or `gNB` on SA) follows the frequency in the notification (`StatusText.kt`). gNB IDs are 22 bits on Verizon and 24 elsewhere. NSA reports only the 4G tower. AT&T's length is unconfirmed.
    - **Notification frequency** is in GHz (`2.355 GHz`), except below 1 GHz.
    - **Carrier widths** come from `ServiceState.getCellBandwidths()`, which has no band names. The first card shows them (`5xCA 10+20+10+10+15 MHz`) only when there are two or more. A single width stays a small note in Settings.
    - **Wi-Fi Calling (IWLAN)** shows only when Android's data network type is IWLAN while cellular also works. Do not use Wi-Fi registration for it: phones register over Wi-Fi with Wi-Fi Calling off, which put the label on the wrong SIM before `v2.6.12`. Apps can't read the Wi-Fi Calling setting.
@@ -38,6 +39,7 @@
 3. **Privacy Mode:**
    - Toggle lives inside **Settings** (no top-bar eye icon, no `"PRIVATE"` badge on screen).
    - Hides `PCI`, `TAC`, `eNB`/`gNB`, `Cell ID`/`GCI`/`NCI`, `TA distance`, neighbor PCIs, and personal saved **Tower Labels / Notes** (e.g. `"Home Site"`).
+   - **Keep eNB/gNB visible** is a second switch, off by default and shown only in Privacy Mode. It brings back just the tower ID on the dashboard, notification, Driving Mode and Tower Log.
    - Keep the bottom **`County Spectrum`**, **`CellMapper`**, **`Copy GPS`**, and generic **`Tower Note`** buttons visible in Privacy Mode.
 4. **County Spectrum Rules:**
    - **Opens with only the current carrier** (`CountySpectrumSheet.kt`, `CarrierSpectrum.kt`): one list of bands for the network owner, lowest frequency first. Other carriers and the map sit behind the small **Compare** and **Map** buttons, both off by default. Compare shows one line of totals per carrier, and tapping a carrier lists its bands. The owner tried a table of every band for every carrier (`v2.6.9`) and found it messy. The owner wants that data within reach but found it cluttered on the main view, so keep it there.

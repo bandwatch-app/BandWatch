@@ -202,9 +202,9 @@ object TowerLookupHelper {
     ) {
         val idToCopy: Pair<String, String>? = when {
             cell?.tech == NetworkTech.LTE && cell.enbId != null -> "eNB" to cell.enbId.toString()
-            cell?.tech == NetworkTech.NR && cell.gnbId24 != null -> "gNB" to cell.gnbId24.toString()
+            cell?.tech == NetworkTech.NR && cell.gnbId != null -> "gNB" to cell.gnbId.toString()
             snapshot.primaryCell?.enbId != null -> "eNB" to snapshot.primaryCell.enbId.toString()
-            snapshot.primaryCell?.gnbId24 != null -> "gNB" to snapshot.primaryCell.gnbId24.toString()
+            snapshot.primaryCell?.gnbId != null -> "gNB" to snapshot.primaryCell.gnbId.toString()
             else -> null
         }
 
@@ -221,7 +221,7 @@ object TowerLookupHelper {
         val loc = getBestLastKnownLocation(context)
         val effectivePlmn = cell?.plmn ?: snapshot.plmn
         val effectiveTech = when {
-            cell?.tech == NetworkTech.NR && cell.gnbId24 == null && snapshot.primaryCell?.tech == NetworkTech.LTE ->
+            cell?.tech == NetworkTech.NR && cell.gnbId == null && snapshot.primaryCell?.tech == NetworkTech.LTE ->
                 NetworkTech.LTE
             else -> cell?.tech
         }
