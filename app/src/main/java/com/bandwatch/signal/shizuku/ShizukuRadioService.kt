@@ -1,5 +1,6 @@
 package com.bandwatch.signal.shizuku
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.AttributionSource
 import android.content.Context
@@ -49,6 +50,7 @@ class ShizukuRadioService(context: Context) : IShizukuRadioService.Stub() {
     }
 
     override fun grantPermission(packageName: String, permission: String): String? {
+        if (permission != Manifest.permission.WRITE_SECURE_SETTINGS) return "Not allowed to grant $permission"
         val (exitCode, output) = run(listOf("pm", "grant", packageName, permission))
         if (exitCode == 0 && !output.contains("Error") && !output.contains("Exception")) return null
         return output.trim().take(MAX_ERROR_LENGTH).ifEmpty { "pm grant exited $exitCode" }

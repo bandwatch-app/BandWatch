@@ -118,9 +118,12 @@ class ShizukuRadioReader(private val context: Context) {
             return false
         }
         if (!SamsungMenuLauncher.canLaunch(context)) {
-            val grant = runCatching {
-                connected.grantPermission(context.packageName, android.Manifest.permission.WRITE_SECURE_SETTINGS)
-            }.getOrElse { it.toString() }
+            // The call waits for a shell command to finish, so keep it off the main thread.
+            val grant = withContext(Dispatchers.IO) {
+                runCatching {
+                    connected.grantPermission(context.packageName, android.Manifest.permission.WRITE_SECURE_SETTINGS)
+                }.getOrElse { it.toString() }
+            }
             if (grant != null && !SamsungMenuLauncher.canLaunch(context)) {
                 menuError = "menu ${menu.code}: $grant"
                 return false

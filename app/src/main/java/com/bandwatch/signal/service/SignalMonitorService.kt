@@ -70,7 +70,7 @@ class SignalMonitorService : Service() {
         }
 
         if (intent?.action == ACTION_OPEN_MENU && isRunning) {
-            openMenu(SamsungMenu.valueOf(intent.getStringExtra(EXTRA_MENU).orEmpty()))
+            SamsungMenu.named(intent.getStringExtra(EXTRA_MENU))?.let(::openMenu)
             return START_NOT_STICKY
         }
 

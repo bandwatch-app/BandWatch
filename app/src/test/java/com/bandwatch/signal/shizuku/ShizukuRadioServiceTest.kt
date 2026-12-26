@@ -63,6 +63,15 @@ class ShizukuRadioServiceTest {
     }
 
     @Test
+    fun grantsOnlyTheMenuPermission() {
+        val service = ShizukuRadioService(RuntimeEnvironment.getApplication())
+        assertEquals(
+            "Not allowed to grant android.permission.READ_SMS",
+            service.grantPermission("com.bandwatch.signal", "android.permission.READ_SMS")
+        )
+    }
+
+    @Test
     fun readsAndroidChannels() {
         fun config(type: Int, status: Int, vararg more: Pair<String, Any?>) = build<PhysicalChannelConfig>(
             "android.telephony.PhysicalChannelConfig",

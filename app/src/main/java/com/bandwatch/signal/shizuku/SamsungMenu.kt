@@ -12,5 +12,8 @@ enum class SamsungMenu(val code: String) {
         /** Samsung's service-mode activity, which reads the code from a "keyString" extra. */
         const val SERVICE_MODE_COMPONENT = "com.sec.android.RilServiceModeApp/.ServiceModeApp"
         const val KEY_STRING = "keyString"
+
+        /** Null for a missing or unknown name. */
+        fun named(name: String?): SamsungMenu? = entries.firstOrNull { it.name == name }
     }
 }
