@@ -193,7 +193,10 @@ data class CellularSnapshot(
     val simSlots: List<SimSlotInfo> = emptyList(),
     val activeSubId: Int = -1,
     val isAutoSimMode: Boolean = true,
+    /** The network's owner, such as AT&T. See [NetworkOwner]. */
     val operatorName: String = "Unknown Carrier",
+    /** The name the phone shows by the signal bars, such as Cricket. */
+    val phoneCarrierName: String? = null,
     val plmn: String? = null,
     val isRoaming: Boolean = false,
     /** The SIM is registered over Wi-Fi, so calls and texts go through Wi-Fi Calling. */
@@ -250,6 +253,14 @@ data class CellularSnapshot(
     val aggregatedWidths: Pair<String, String>?
         get() = carrierBandwidthsKhz.takeIf { it.size > 1 }?.let { widths ->
             "${widths.size}xCA" to widths.joinToString("+") { mhz(it) } + " MHz"
+        }
+
+    /** Example: "cricket • AT&T 310-410". The phone's name is left out when it already names the owner. */
+    val carrierLine: String
+        get() {
+            val phoneName = phoneCarrierName?.takeIf { !it.contains(operatorName, ignoreCase = true) }
+            val network = listOfNotNull(operatorName, plmn).joinToString(" ")
+            return listOfNotNull(phoneName, network).joinToString(" • ")
         }
 
     val networkOwner: NetworkOwner?

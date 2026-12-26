@@ -431,11 +431,7 @@ private fun StatusModeRibbon(snapshot: CellularSnapshot) {
         }
     }
 
-    val carrierText = buildString {
-        append(snapshot.operatorName)
-        snapshot.plmn?.let { append(" • $it") }
-        if (snapshot.isRoaming) append(" • ROAM")
-    }
+    val carrierText = snapshot.carrierLine + if (snapshot.isRoaming) " • ROAM" else ""
 
     // The carrier sits at the end of the line, and drops to its own line when both don't fit.
     FlowRow(
@@ -1815,12 +1811,8 @@ private fun FccSpectrumBottomSheet(
                         fontWeight = FontWeight.Bold,
                         color = RfColors.TextPrimary
                     )
-                    val subtitle = buildString {
-                        append(snapshot.operatorName)
-                        snapshot.plmn?.let { append(" • $it") }
-                    }
                     Text(
-                        text = subtitle,
+                        text = snapshot.carrierLine,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
                         color = RfColors.TextSecondary

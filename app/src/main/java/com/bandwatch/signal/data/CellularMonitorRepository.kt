@@ -260,20 +260,13 @@ class CellularMonitorRepository(
         if (!hasRequiredPermissions()) return emptyList()
         val currentDataSubId = resolveCurrentSystemDataSubId()
         return runCatching {
-            val infos = subscriptionManager.activeSubscriptionInfoList.orEmpty().sortedBy { it.simSlotIndex }
-            val owners = infos.map { info ->
-                NetworkOwner.forPlmn("${info.mccString}-${info.mncString}")
-                    ?: NetworkOwner.forName(info.carrierName?.toString().orEmpty())
-            }
-            // Two SIMs on one network keep the names from the phone's settings, so they can be told apart.
-            val ownersDiffer = owners.distinct().size == owners.size
-            infos
-                .mapIndexed { index, info ->
+            subscriptionManager.activeSubscriptionInfoList.orEmpty()
+                .sortedBy { it.simSlotIndex }
+                .map { info ->
                     SimSlotInfo(
                         subscriptionId = info.subscriptionId,
                         slotIndex = info.simSlotIndex,
-                        displayName = owners[index]?.label?.takeIf { ownersDiffer }
-                            ?: info.displayName?.toString()?.takeIf { it.isNotBlank() }
+                        displayName = info.displayName?.toString()?.takeIf { it.isNotBlank() }
                             ?: "SIM ${info.simSlotIndex + 1}",
                         carrierName = info.carrierName?.toString()?.takeIf { it.isNotBlank() }
                             ?: "Carrier",
@@ -705,6 +698,7 @@ class CellularMonitorRepository(
             activeSubId = activeSubId,
             isAutoSimMode = userSelectedSubId == null,
             operatorName = NetworkOwner.displayName(rawPlmn, operatorName),
+            phoneCarrierName = operatorName,
             plmn = rawPlmn,
             isRoaming = latestIsRoaming,
             isWifiCalling = latestIsOnWlan || voiceNetworkType == TelephonyManager.NETWORK_TYPE_IWLAN,
