@@ -21,7 +21,7 @@ Requires Android 10 or newer. Your phone may ask you to allow installs from your
 - **Privacy Mode:** hides cell and location identifiers so you can share screenshots.
 
 ## Privacy
-Signal readings and your Tower Log stay on your phone unless you export or share them. BandWatch goes online when you open County Spectrum, to refresh FCC data and, if the maps in the app can't place you, to look up your county, or when you follow a link such as CellMapper.
+Signal readings and your Tower Log stay on your phone unless you export or share them. BandWatch goes online when you open County Spectrum, to refresh FCC data and, if the maps in the app can't place you, to look up your county, when you follow a link such as CellMapper, or when you tap **Wake 5G**, which downloads up to 100 MB from Cloudflare's speed test over mobile data.
 
 | Permission | Why |
 |---|---|

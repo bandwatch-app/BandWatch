@@ -1,5 +1,6 @@
 package com.bandwatch.signal.model
 
+import com.bandwatch.signal.rf.DataSession
 import com.bandwatch.signal.rf.NetworkOwner
 import java.util.Locale
 
@@ -201,6 +202,7 @@ data class CellularSnapshot(
     val isRoaming: Boolean = false,
     /** The SIM is registered over Wi-Fi, so calls and texts go through Wi-Fi Calling. */
     val isWifiCalling: Boolean = false,
+    val dataSession: DataSession = DataSession.UNKNOWN,
     val mode: ConnectionMode = ConnectionMode.UNKNOWN,
     val modeReason: String = "Waiting for cellular telemetry...",
     val dataNetworkTypeName: String = "UNKNOWN",

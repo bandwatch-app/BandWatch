@@ -80,6 +80,8 @@ import com.bandwatch.signal.data.FccSpectrumUiState
 import com.bandwatch.signal.data.TowerNote
 import com.bandwatch.signal.data.TowerNoteStore
 import com.bandwatch.signal.data.TowerSiteIdentity
+import com.bandwatch.signal.data.TrafficBurst
+import com.bandwatch.signal.data.TrafficProgress
 import com.bandwatch.signal.data.UsCountyEntry
 import com.bandwatch.signal.model.AppSettings
 import com.bandwatch.signal.model.CellSnapshot
@@ -104,6 +106,8 @@ fun DashboardScreen(
     fccSpectrumState: FccSpectrumUiState,
     towerNotes: Map<String, TowerNote>,
     towerLogCount: Int,
+    traffic: TrafficProgress?,
+    onToggleTraffic: () -> Unit,
     onLogTower: () -> Unit,
     onOpenDriveMode: () -> Unit,
     onOpenTowerLog: () -> Unit,
@@ -236,6 +240,16 @@ fun DashboardScreen(
             // Sleek single-line Mode + AT&T Site + CA Ribbon
             item {
                 StatusModeRibbon(snapshot = snapshot)
+                snapshot.dataSession.warning?.let {
+                    Text(
+                        text = it,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Monospace,
+                        color = RfColors.ErrorRed,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
                 HorizontalDivider(
                     color = networkColor(snapshot.networkOwner)?.copy(alpha = 0.6f) ?: RfColors.Hairline,
                     thickness = 1.dp,
@@ -305,6 +319,8 @@ fun DashboardScreen(
                     HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
                     RfLookupToolsRow(
                         towerLogCount = towerLogCount,
+                        traffic = traffic,
+                        onToggleTraffic = onToggleTraffic,
                         onLogTower = onLogTower,
                         onOpenDriveMode = onOpenDriveMode,
                         onOpenTowerLog = onOpenTowerLog,
@@ -624,6 +640,7 @@ private fun MinimalCarrierSection(
                 Text(
                     text = if (expanded) "Less" else "RSRQ/SINR",
                     fontSize = 10.sp,
+                    lineHeight = 17.sp,
                     fontFamily = FontFamily.Monospace,
                     color = RfColors.TextMuted
                 )
@@ -1558,6 +1575,8 @@ private fun SettingsBottomSheet(
 @Composable
 private fun RfLookupToolsRow(
     towerLogCount: Int,
+    traffic: TrafficProgress?,
+    onToggleTraffic: () -> Unit,
     onLogTower: () -> Unit,
     onOpenDriveMode: () -> Unit,
     onOpenTowerLog: () -> Unit,
@@ -1708,13 +1727,19 @@ private fun RfLookupToolsRow(
             TextToolButton("Tower Log ($towerLogCount)", RfColors.TextPrimary, onOpenTowerLog, Modifier.weight(1f))
         }
 
-        if (onOpenSamsungNetworkInfo != null) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             TextToolButton(
-                "Samsung Band Combos (*#0011#)",
-                RfColors.TextPrimary,
-                onOpenSamsungNetworkInfo,
-                Modifier.fillMaxWidth()
+                text = traffic?.let { "Stop · ${it.megabytes} MB · ${it.mbps} Mbps" } ?: "Wake 5G (≤${TrafficBurst.MAX_MB} MB)",
+                color = if (traffic != null) RfColors.LteAmber else RfColors.TextPrimary,
+                onClick = onToggleTraffic,
+                modifier = Modifier.weight(1f)
             )
+            if (onOpenSamsungNetworkInfo != null) {
+                TextToolButton("Band Combos *#0011#", RfColors.TextPrimary, onOpenSamsungNetworkInfo, Modifier.weight(1f))
+            }
         }
 
         Button(

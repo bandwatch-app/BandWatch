@@ -8,7 +8,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.SystemClock
 import android.telephony.AccessNetworkConstants
 import android.telephony.CellInfo
 import android.telephony.CellSignalStrengthLte
@@ -23,8 +27,10 @@ import android.telephony.TelephonyManager
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.bandwatch.signal.model.CellularSnapshot
+import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.NrSignal
 import com.bandwatch.signal.model.SimSlotInfo
+import com.bandwatch.signal.rf.DataSession
 import com.bandwatch.signal.rf.NetworkModeResolver
 import com.bandwatch.signal.rf.NetworkOwner
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +65,8 @@ class CellularMonitorRepository(
         context.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager
     private val locationManager =
         context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    private val connectivityManager =
+        context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
     private val activeClients = AtomicInteger(0)
     private var pollingJob: Job? = null
@@ -101,6 +109,15 @@ class CellularMonitorRepository(
 
     @Volatile
     private var latestCarrierBandwidthsKhz: List<Int> = emptyList()
+
+    /** Android's own internet check on mobile data. Null while there is no mobile connection. */
+    @Volatile
+    private var mobileHasInternet: Boolean? = null
+    private var mobileNetworkCallback: ConnectivityManager.NetworkCallback? = null
+
+    /** When the current data problem started, or null while data works. */
+    @Volatile
+    private var dataProblemSinceMs: Long? = null
 
     // Per-SIM telephony callbacks
     private var telephonyCallback: Any? = null
@@ -198,6 +215,7 @@ class CellularMonitorRepository(
             return
         }
         registerGlobalSimSwitchListeners()
+        registerMobileNetworkCallback()
         rebindIfTargetSimChanged(force = true)
         startPollingLoop()
         observeSettings()
@@ -210,6 +228,54 @@ class CellularMonitorRepository(
         settingsObserverJob = null
         unregisterPerSimCallbacks()
         unregisterGlobalSimSwitchListeners()
+        mobileNetworkCallback?.let { runCatching { connectivityManager.unregisterNetworkCallback(it) } }
+        mobileNetworkCallback = null
+        mobileHasInternet = null
+        dataProblemSinceMs = null
+    }
+
+    private fun registerMobileNetworkCallback() {
+        if (mobileNetworkCallback != null) return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            private var current: Network? = null
+
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                current = network
+                // Android checks each new connection, so a missing result only counts after it has passed once.
+                val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                if (validated || mobileHasInternet != null) mobileHasInternet = validated
+            }
+
+            override fun onLost(network: Network) {
+                if (network == current) mobileHasInternet = null
+            }
+        }
+        runCatching {
+            connectivityManager.registerNetworkCallback(TrafficBurst.MOBILE_INTERNET, callback)
+            mobileNetworkCallback = callback
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun readDataSession(mode: ConnectionMode): DataSession {
+        val session = runCatching {
+            val active = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork)
+            DataSession.resolve(
+                dataState = activeTelephonyManager.dataState,
+                dataEnabled = activeTelephonyManager.isDataEnabled,
+                isDataSim = activeSubId == resolveCurrentSystemDataSubId(),
+                onWifi = active?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
+                hasService = mode != ConnectionMode.NO_SERVICE && mode != ConnectionMode.UNKNOWN,
+                hasInternet = mobileHasInternet
+            )
+        }.getOrDefault(DataSession.UNKNOWN)
+        if (session.warning == null) {
+            dataProblemSinceMs = null
+            return session
+        }
+        val now = SystemClock.elapsedRealtime()
+        val since = dataProblemSinceMs ?: now.also { dataProblemSinceMs = it }
+        return if (now - since >= DataSession.SETTLE_MS) session else DataSession.UNKNOWN
     }
 
     private fun observeSettings() {
@@ -702,6 +768,7 @@ class CellularMonitorRepository(
             plmn = rawPlmn,
             isRoaming = latestIsRoaming,
             isWifiCalling = latestIsOnWlan || voiceNetworkType == TelephonyManager.NETWORK_TYPE_IWLAN,
+            dataSession = readDataSession(resolution.mode),
             mode = resolution.mode,
             modeReason = reason,
             dataNetworkTypeName = NetworkModeResolver.networkTypeName(effectiveDataType),
