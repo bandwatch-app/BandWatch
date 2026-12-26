@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.bandwatch.signal.service.SignalMonitorService
+import com.bandwatch.signal.shizuku.ShizukuRadioReader
 import com.bandwatch.signal.ui.DashboardScreen
 import com.bandwatch.signal.ui.DriveModeScreen
 import com.bandwatch.signal.ui.MainViewModel
@@ -158,6 +159,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val marketVendor by viewModel.marketVendor.collectAsStateWithLifecycle()
+                val shizukuStatus by viewModel.shizukuStatus.collectAsStateWithLifecycle()
                 DashboardScreen(
                     snapshot = snapshot,
                     marketVendor = marketVendor,
@@ -171,7 +173,7 @@ class MainActivity : ComponentActivity() {
                         viewModel.logTower()
                         Toast.makeText(this, "Saved to Tower Log", Toast.LENGTH_SHORT).show()
                     },
-                    onOpenSamsungNetworkInfo = if (Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
+                    onOpenSamsungNetworkInfo = if (TowerLookupHelper.hasSamsungNetworkInfo) {
                         { TowerLookupHelper.openSamsungNetworkInfoDialer(this) }
                     } else {
                         null
@@ -202,6 +204,10 @@ class MainActivity : ComponentActivity() {
                     onToggleKeepScreenOn = { keepOn -> viewModel.setKeepScreenOn(keepOn) },
                     onTogglePrivacyMode = { enabled -> viewModel.setPrivacyMode(enabled) },
                     onToggleTowerIdsInPrivacyMode = { enabled -> viewModel.setTowerIdsInPrivacyMode(enabled) },
+                    shizukuStatus = shizukuStatus.takeIf { ShizukuRadioReader.isSupported },
+                    onShowRecentCarriers = viewModel::setShowRecentCarriers,
+                    onToggleShizuku = { enabled -> viewModel.setShizukuEnabled(enabled) },
+                    onAllowShizuku = { viewModel.requestShizukuPermission() },
                     onSaveTowerNote = { identity, name, note ->
                         viewModel.saveTowerNote(identity, name, note)
                     },

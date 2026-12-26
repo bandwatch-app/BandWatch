@@ -45,7 +45,7 @@ class StatusTextTest {
     fun nsaShowsThe4gTower() {
         val nsa = onLte.copy(mode = ConnectionMode.NR_NSA, secondaryCells = listOf(nr))
         val hidden = onLte.copy(mode = ConnectionMode.NR_NSA, modemHidNrCellInNsa = true)
-        assertEquals("AT&T • 3.495 GHz • eNB 100000 • B66 (-102 dBm)", StatusText.body(nsa, showTowerId = true))
+        assertEquals("AT&T • 3.495 GHz • eNB 100000 • LTE B66 (-102 dBm)", StatusText.body(nsa, showTowerId = true))
         assertTrue(StatusText.body(hidden, showTowerId = true).endsWith("eNB 100000 • 5G NSA"))
     }
 

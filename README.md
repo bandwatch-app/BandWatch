@@ -2,7 +2,7 @@
 
 **See which 4G and 5G bands your Android phone is really using.** No root, no ads, no account.
 
-[**Download the latest APK**](https://github.com/bandwatch-app/BandWatch/releases/latest/download/BandWatch.apk) · [All releases](https://github.com/bandwatch-app/BandWatch/releases)
+[**Download the latest APK**](https://github.com/bandwatch-app/BandWatch/releases/latest/download/BandWatch.apk) · [Release notes](https://github.com/bandwatch-app/BandWatch/releases)
 
 Requires Android 10 or newer. Your phone may ask you to allow installs from your browser.
 
@@ -18,6 +18,7 @@ Requires Android 10 or newer. Your phone may ask you to allow installs from your
 - **AT&T and Cricket site types:** a best guess at whether you are on a small cell or an indoor system.
 - **Driving Mode:** large band and signal for a phone on a car mount, with one big **Log Tower** button.
 - **Mini Window:** live band, signal and width in a floating window over your other apps.
+- **Shizuku on Pixels and Samsungs (optional):** names each band in use, with its width and QCI. Samsungs can leave some of it out. Needs Android 12 or newer.
 - **Tower Log:** each entry saves the time, GPS spot, maps link, carrier, bands, signal and eNB/gNB. Save or share it as a CSV.
 - **Tower notes and CellMapper links:** label the towers you know and look up the rest.
 - **Privacy Mode:** hides cell and location identifiers so you can share screenshots. Tap the eye at the top to switch it.

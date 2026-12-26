@@ -236,7 +236,14 @@ data class CellularSnapshot(
     /** 5G signal for the cell the modem left out. Only set when [modemHidNrCellInNsa] is true. */
     val hiddenNrSignal: NrSignal? = null,
     val siteTypeBadge: String? = null,
-    val siteTypeDetail: String? = null
+    val siteTypeDetail: String? = null,
+    /** Every carrier in use, and QCI. Only filled in through Shizuku. See [withRadioDetails]. */
+    val channels: List<RadioChannel> = emptyList(),
+    /** Carriers that were in [channels] a few minutes ago on this same main cell. */
+    val recentChannels: List<RadioChannel> = emptyList(),
+    val bearers: List<BearerQos> = emptyList(),
+    val radioDetailsError: String? = null,
+    val radioDataNotes: List<String> = emptyList()
 ) {
     val secondaryCell: CellSnapshot?
         get() = secondaryCells.firstOrNull()
@@ -252,6 +259,14 @@ data class CellularSnapshot(
         get() = activeServingCells.firstNotNullOfOrNull { cell ->
             cell.enbId?.let { "eNB $it" } ?: cell.gnbId?.let { "gNB $it" }
         }
+
+    /** Example: "QCI 8 • IMS 5", or "5QI 9" on SA. Null without Shizuku. */
+    val qciLabel: String?
+        get() = bearers.map { it.label }.distinct().takeIf { it.isNotEmpty() }?.joinToString(" • ")
+
+    /** The part of [qciLabel] for mobile data, such as "QCI 8". */
+    val dataQciLabel: String?
+        get() = bearers.firstOrNull { !it.isIms }?.label
 
     /** Example: "20 + 20 + 100 MHz (3 carriers, 140 MHz total)". Null when Android reports nothing. */
     val carrierWidthsSummary: String?
@@ -273,6 +288,14 @@ data class CellularSnapshot(
             mode == ConnectionMode.NR_NSA ||
             mode == ConnectionMode.NR_NSA_PLUS ||
             mode == ConnectionMode.NR_SA_PLUS
+
+    /** True when Shizuku gave a width for every carrier, so they can be added up. */
+    val hasEveryWidth: Boolean
+        get() = channels.isNotEmpty() && channels.all { it.widthKhz != null }
+
+    /** True when [channels] already gives each 4G width, so [aggregatedWidths] adds nothing. */
+    val hasEvery4gWidth: Boolean
+        get() = channels.filter { it.tech == NetworkTech.LTE }.let { lte -> lte.isNotEmpty() && lte.all { it.widthKhz != null } }
 
     /** Example: "5xCA" to "10+20+10+10+15 MHz". Null unless Android reports two or more carriers. */
     val aggregatedWidths: Pair<String, String>?
@@ -354,7 +377,9 @@ data class AppSettings(
     val keepScreenOn: Boolean = false,
     val privacyMode: Boolean = false,
     /** Keeps the eNB or gNB on screen while Privacy Mode hides everything else. */
-    val towerIdsInPrivacyMode: Boolean = false
+    val towerIdsInPrivacyMode: Boolean = false,
+    val shizukuEnabled: Boolean = false,
+    val showRecentCarriers: Boolean = true
 ) {
     val showsTowerIds: Boolean
         get() = !privacyMode || towerIdsInPrivacyMode

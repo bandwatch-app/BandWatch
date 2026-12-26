@@ -42,9 +42,3 @@ jobs:
             -alias bandwatch -keyalg RSA -keysize 4096 -validity 30 -dname "CN=Throwaway"
           export RELEASE_SIGNING_KEY="throwaway:$(base64 -w0 "$keystore")"
           tools/sign_release.sh app/build/outputs/apk/release/app-release-unsigned.apk /tmp/signed.apk
-
-      - name: Upload test APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: BandWatch-test-apk
-          path: app/build/outputs/apk/debug/app-debug.apk

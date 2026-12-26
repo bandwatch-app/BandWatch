@@ -20,6 +20,7 @@ import com.bandwatch.signal.MainActivity
 import com.bandwatch.signal.R
 import com.bandwatch.signal.model.AppSettings
 import com.bandwatch.signal.model.CellularSnapshot
+import com.bandwatch.signal.util.TowerLookupHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -292,6 +293,16 @@ class SignalMonitorService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openPendingIntent)
             .addAction(0, "Stop", stopPendingIntent)
+
+        if (TowerLookupHelper.hasSamsungNetworkInfo) {
+            val networkInfoPendingIntent = PendingIntent.getActivity(
+                this,
+                2,
+                TowerLookupHelper.samsungNetworkInfoIntent(),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.addAction(0, "Bands *#0011#", networkInfoPendingIntent)
+        }
 
         if (dynamicIcon != null) {
             builder.setSmallIcon(dynamicIcon)

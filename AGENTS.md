@@ -17,7 +17,8 @@ These rules are for any AI assistant (Antigravity, Claude or another). More than
 - Before you stop, push your work. Unpushed work is invisible to the next assistant.
 
 ## Releasing
-Run `tools/release.sh` from a clean, up-to-date `main`. It builds on GitHub, signs on your machine, publishes, and checks the download.
+1. **Test build:** on the pull request's pushed branch, run `tools/release.sh --test BandWatch-test.apk`. It signs with the release key but publishes nothing. Give the APK to the owner. It updates their installed copy.
+2. **Release:** when the owner says it's good, merge, then run `tools/release.sh` from a clean, up-to-date `main`. It builds on GitHub, signs on your machine, publishes, and checks the download. It also removes the APKs of older releases, so only the newest can be downloaded.
 
 It needs:
 - `gh` signed in to the `bandwatch-app` account

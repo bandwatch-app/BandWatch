@@ -23,6 +23,7 @@ import com.bandwatch.signal.model.AppSettings
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.StatusBarIconMode
 import com.bandwatch.signal.service.SignalMonitorService
+import com.bandwatch.signal.shizuku.ShizukuStatus
 import com.bandwatch.signal.util.GeoFix
 import com.bandwatch.signal.util.GeoPoint
 import com.bandwatch.signal.util.TowerLookupHelper
@@ -52,6 +53,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val snapshot: StateFlow<CellularSnapshot> = repository.snapshot
     val settings: StateFlow<AppSettings> = settingsStore.settings
+    val shizukuStatus: StateFlow<ShizukuStatus> = repository.shizuku.status
     val towerNotes: StateFlow<Map<String, TowerNote>> = towerNoteStore.notes
     val towerLog: StateFlow<List<TowerSighting>> = towerLogStore.sightings
 
@@ -152,6 +154,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setTowerIdsInPrivacyMode(enabled: Boolean) {
         settingsStore.setTowerIdsInPrivacyMode(enabled)
     }
+
+    fun setShowRecentCarriers(show: Boolean) = settingsStore.setShowRecentCarriers(show)
+
+    fun setShizukuEnabled(enabled: Boolean) {
+        settingsStore.setShizukuEnabled(enabled)
+        if (enabled) repository.shizuku.requestPermission()
+    }
+
+    fun requestShizukuPermission() = repository.shizuku.requestPermission()
 
     fun saveTowerNote(identity: TowerSiteIdentity, name: String, note: String) {
         towerNoteStore.saveNote(identity, name, note)

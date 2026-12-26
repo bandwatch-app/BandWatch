@@ -1,0 +1,166 @@
+package com.bandwatch.signal.shizuku
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.IBinder
+import android.os.SystemClock
+import com.bandwatch.signal.BuildConfig
+import com.bandwatch.signal.model.RadioDetails
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import rikka.shizuku.Shizuku
+
+enum class ShizukuStatus(val label: String) {
+    OFF("Off"),
+    NOT_RUNNING("Shizuku isn't running. Open it and tap Start. It needs this after every reboot."),
+    NEEDS_PERMISSION("Shizuku is running, but BandWatch isn't allowed to use it yet."),
+    CONNECTING("Connecting…"),
+    CONNECTED("Connected"),
+    FAILED("Shizuku didn't answer. Trying again shortly. Updating or restarting Shizuku can help.")
+}
+
+/** Optional link to [ShizukuRadioService]. The app works the same without it. */
+class ShizukuRadioReader(private val context: Context) {
+
+    private class Reading(val subId: Int, val details: RadioDetails, val atMs: Long)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var job: Job? = null
+
+    @Volatile
+    private var service: IShizukuRadioService? = null
+
+    @Volatile
+    private var reading: Reading? = null
+
+    private var bindingSinceMs: Long? = null
+    private var retryAtMs = 0L
+
+    private val _status = MutableStateFlow(ShizukuStatus.OFF)
+    val status: StateFlow<ShizukuStatus> = _status.asStateFlow()
+
+    private val serviceArgs by lazy {
+        Shizuku.UserServiceArgs(ComponentName(context.packageName, "com.bandwatch.signal.shizuku.ShizukuRadioService"))
+            .daemon(false)
+            .tag("radio")
+            .processNameSuffix("radio")
+            .version(BuildConfig.VERSION_CODE)
+    }
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            service = binder?.let { IShizukuRadioService.Stub.asInterface(it) }
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            service = null
+        }
+    }
+
+    /** Reads once a second until [stop]. [onChange] runs when the answer differs from the last one. */
+    @Synchronized
+    fun start(subId: () -> Int, onChange: () -> Unit) {
+        if (job?.isActive == true) return
+        _status.value = ShizukuStatus.CONNECTING
+        job = scope.launch {
+            while (isActive) {
+                val before = reading?.details
+                val next = runCatching { step(subId()) }.getOrElse {
+                    service = null
+                    ShizukuStatus.CONNECTING
+                }
+                if (!isActive) break
+                _status.value = next
+                if (next != ShizukuStatus.CONNECTED) reading = null
+                if (reading?.details != before) onChange()
+                delay(READ_INTERVAL_MS)
+            }
+        }
+    }
+
+    @Synchronized
+    fun stop() {
+        job?.cancel()
+        job = null
+        if (service != null || bindingSinceMs != null) unbind()
+        reading = null
+        retryAtMs = 0
+        _status.value = ShizukuStatus.OFF
+    }
+
+    /** The latest answer for this SIM, or null when there is none or it has gone stale. */
+    fun detailsFor(subId: Int): RadioDetails? = reading
+        ?.takeIf { it.subId == subId && SystemClock.elapsedRealtime() - it.atMs < STALE_MS }
+        ?.details
+
+    fun requestPermission() {
+        runCatching {
+            if (Shizuku.pingBinder() && !isAllowed()) Shizuku.requestPermission(PERMISSION_REQUEST)
+        }
+    }
+
+    private fun isAllowed() =
+        !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+
+    private fun step(subId: Int): ShizukuStatus {
+        if (!Shizuku.pingBinder()) {
+            service = null
+            bindingSinceMs = null
+            return ShizukuStatus.NOT_RUNNING
+        }
+        if (!isAllowed()) return ShizukuStatus.NEEDS_PERMISSION
+        val connected = service ?: return connect()
+        bindingSinceMs = null
+        if (subId >= 0) {
+            reading = Reading(subId, RadioDetails.fromJson(connected.read(subId)), SystemClock.elapsedRealtime())
+        }
+        return ShizukuStatus.CONNECTED
+    }
+
+    private fun connect(): ShizukuStatus {
+        val now = SystemClock.elapsedRealtime()
+        if (now < retryAtMs) return ShizukuStatus.FAILED
+        val since = bindingSinceMs
+        if (since == null) {
+            bindingSinceMs = now
+            Shizuku.bindUserService(serviceArgs, connection)
+        } else if (now - since > CONNECT_TIMEOUT_MS) {
+            unbind()
+            retryAtMs = now + RETRY_MS
+            return ShizukuStatus.FAILED
+        }
+        return ShizukuStatus.CONNECTING
+    }
+
+    private fun unbind() {
+        runCatching { Shizuku.unbindUserService(serviceArgs, connection, true) }
+        service = null
+        bindingSinceMs = null
+    }
+
+    companion object {
+        private const val PERMISSION_REQUEST = 4201
+        private const val READ_INTERVAL_MS = 1_000L
+        private const val STALE_MS = 5_000L
+        private const val CONNECT_TIMEOUT_MS = 10_000L
+        private const val RETRY_MS = 30_000L
+
+        private val MAKERS = setOf("google", "samsung")
+
+        /** Pixels fill in every carrier. Samsungs name the 4G ones, but can leave out widths and 5G. */
+        val isSupported: Boolean
+            get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                Build.MANUFACTURER.lowercase() in MAKERS
+    }
+}

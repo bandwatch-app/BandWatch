@@ -44,7 +44,11 @@ internal fun PipScreen(snapshot: CellularSnapshot, showTowerIds: Boolean) {
     // A third band would make the text too small to read.
     val rows = (hiddenNr + buildDisplayOrderedCells(snapshot).map { pipRow(it, snapshot) }).take(2)
     val warning = snapshot.dataSession.warning
-    val footer = warning ?: snapshot.towerIdLabel.takeIf { showTowerIds }
+    val footer = warning ?: listOfNotNull(snapshot.towerIdLabel.takeIf { showTowerIds }, snapshot.dataQciLabel)
+        .joinToString(" • ").ifEmpty { null }
+    // With one row there is space to name the other carriers.
+    val otherBands = snapshot.channels.filterNot { it.isPrimary }.map { it.band?.label ?: it.tech.shortLabel }
+        .takeIf { rows.size == 1 && it.isNotEmpty() }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(RfColors.Background)) {
         // Sizes are for the 5:4 window, and shrink if Android gives it another shape.
@@ -70,6 +74,7 @@ internal fun PipScreen(snapshot: CellularSnapshot, showTowerIds: Boolean) {
                         PipText(row.signal, unit * 14f, row.signalColor)
                     }
                     PipText(row.detail, unit * 6.2f, RfColors.TextSecondary)
+                    otherBands?.let { PipText("+ " + it.joinToString(" "), unit * 6.2f, RfColors.TextSecondary) }
                 }
             }
             footer?.let {
@@ -81,7 +86,13 @@ internal fun PipScreen(snapshot: CellularSnapshot, showTowerIds: Boolean) {
 
 private fun pipRow(cell: CellSnapshot, snapshot: CellularSnapshot): PipRow {
     val sinr = cell.sinrDb?.let { "SINR $it" }
+    val widths = snapshot.channels.filter { it.tech == cell.tech }.map { it.widthKhz }
+        .takeIf { null !in it }.orEmpty().filterNotNull()
     val detail = when {
+        widths.isNotEmpty() -> listOfNotNull(
+            widths.joinToString("+") { (it / 1000.0).toString().removeSuffix(".0") } + " MHz",
+            sinr.takeIf { widths.size <= 3 }
+        )
         cell.tech == NetworkTech.NR -> listOfNotNull(RfBandLookup.formatFrequencyGhz(cell.frequencyMhz), sinr)
         cell == snapshot.primaryCell && snapshot.aggregatedWidths != null ->
             snapshot.aggregatedWidths?.let { (count, widths) -> listOf("$count $widths") }.orEmpty()
