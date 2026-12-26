@@ -30,6 +30,13 @@ enum class NetworkOwner(val label: String, val key: String) {
             else -> null
         }
 
+        /** Country codes (MCC) of the US and its territories. */
+        private val US_MCCS = (310..316).map { "$it" } + listOf("330", "332", "534", "535", "544")
+
+        /** True for a known network outside the US. */
+        fun isForeign(plmn: String?): Boolean =
+            !plmn.isNullOrBlank() && plmn.trim().substringBefore('-') !in US_MCCS
+
         fun forName(name: String): NetworkOwner? {
             val lower = name.lowercase(Locale.US)
             fun has(vararg words: String) = words.any { it in lower }

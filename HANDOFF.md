@@ -4,7 +4,7 @@
 
 ## Current Release
 - **App:** BandWatch (`com.bandwatch.signal`)
-- **Version:** `v2.6.6` (`versionCode = 27`)
+- **Version:** `v2.6.7` (`versionCode = 28`)
 - **Stack:** Kotlin 2.0.21, AGP 8.6.1, Gradle 8.8, Jetpack Compose BOM `2024.10.01`, `minSdk = 29`, `compileSdk = 35`, `targetSdk = 35`.
 - **Target GitHub Repo:** `https://github.com/bandwatch-app/BandWatch`. Keep personal details, employer names and private links out of this repo.
 
@@ -37,12 +37,14 @@
    - Hides `PCI`, `TAC`, `eNB`/`gNB`, `Cell ID`/`GCI`/`NCI`, `TA distance`, neighbor PCIs, and personal saved **Tower Labels / Notes** (e.g. `"Home Site"`).
    - Keep the bottom **`County Spectrum`**, **`CellMapper`**, **`Copy GPS`**, and generic **`Tower Note`** buttons visible in Privacy Mode.
 4. **County Spectrum Rules:**
-   - **700 MHz is split by LTE band** (12/17, 13, 14, 29) with `TxSpectrumRepository.splitIntoSubBands`, which also splits mmWave (n258, n260, n261, n262). Band 14 is FirstNet's nationwide license (`WQQE234`), shown under AT&T. It counts toward AT&T in the default "Using it" view and toward FirstNet in "License holder".
+   - **Only the current carrier** (`CountySpectrumSheet.kt`, `CarrierSpectrum.kt`): one list of bands for the network owner, lowest frequency first, with leases it uses included. Don't bring back other carriers, share bars, the lease switch, the Texas map or external links. The owner found the old screen too cluttered.
+   - **Networks outside the US** get a notice that this is a US-only feature, and no data is loaded.
+   - **700 MHz is split by LTE band** (12/17, 13, 14, 29) with `TxSpectrumRepository.splitIntoSubBands`, which also splits mmWave (n258, n260, n261, n262). Band 14 is FirstNet's nationwide license (`WQQE234`) and counts toward AT&T.
    - **CellMapper appears once**, as the bottom button. Do not add it back to the carrier cards.
    - **Zero hardcoded national spectrum estimates** and **never show `"X ACTIVE NOW"`** or highlight active bands in County Spectrum (CA combos cannot be read consistently).
    - **Downlink-only main band rows:** Never show upload MHz (`5×5`, `11+11`) on the main band row — display downlink MHz (`5 MHz`, `18 MHz`, `11 MHz`, or `UL only` for uplink-only blocks) and put the full DL + UL paired split inside a **tap-to-expand drill-down**.
    - **All 3,247 U.S. counties supported:** Unified county + major-city search (`app/src/main/assets/us_county_index.tsv.gz`, 21 KB) + automatic GPS detection works nationwide across all 56 states/territories (`fcc_counties/{stateFips}.json.gz` + live `fcc-data` branch).
-   - **Texas enhanced view (254 counties):** Uses the high-accuracy bundled dataset `app/src/main/assets/spectrum_tx.json.gz` (from `band-watch-spectrum-export`, `tools/tx_spectrum/`) with partition handling, shared-channel `eff` MHz, lease attribution toggle (`Using it` default vs `License holder`), 2.5 GHz GSA estimation, and a native Compose Texas choropleth map that starts **collapsed** (`Show Map`).
+   - **Texas (254 counties)** uses the bundled `app/src/main/assets/spectrum_tx.json.gz` (from `tools/tx_spectrum/`), which adds partitions, leases and a 2.5 GHz estimate. Its county outlines find the county without a network connection. The screen looks the same as in other states.
    - **Android AAPT2 `.gz` asset gotcha (Solved in `v2.3.6`):** `aapt2` automatically decompresses `.gz` files in `assets/` and strips the `.gz` suffix inside the APK (`assets/spectrum_tx.json`, `assets/us_county_index.tsv`, `assets/fcc_counties/*.json`). Always open bundled assets via `FccSpectrumRepository.openAssetText(context, basePath)` (which tries `basePath` then `$basePath.gz` and auto-detects gzip magic bytes).
 5. **No Shizuku (removed in `v2.5.0`):**
    - It needed a restart after every reboot and relied on Android debug text with no stable format. Do not re-add it without the user's say-so.

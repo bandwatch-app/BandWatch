@@ -94,9 +94,6 @@ sealed interface FccSpectrumUiState {
  */
 object FccSpectrumRepository {
 
-    const val FCC_ULS_SEARCH_URL = "https://wireless2.fcc.gov/UlsApp/UlsSearch/searchLicense.jsp"
-    const val SPECTRUM_TRACKER_URL = "https://www.spectrum-tracker.com/"
-    const val FORWARD_PATH_URL = "https://forward-path.net/"
 
     private const val US_COUNTY_INDEX_BASE_PATH = "us_county_index.tsv"
     private const val FCC_COUNTY_DATASET_BASE =
@@ -316,10 +313,10 @@ object FccSpectrumRepository {
                     statusNote = "County FIPS $fips not present in the FCC ULS dataset."
                 }
             } else {
-                statusNote = "Could not load FCC ULS county dataset for state $stateFips. Tap the external links below for county MHz lookup."
+                statusNote = "Could not load FCC ULS county dataset for state $stateFips. Check your connection and refresh."
             }
         } else if (statusNote == null) {
-            statusNote = "County FIPS code unavailable — search any U.S. county above or refresh once GPS responds."
+            statusNote = "County FIPS code unavailable — search for a county or refresh once GPS responds."
         }
 
         return FccSpectrumUiState.Loaded(

@@ -2,7 +2,6 @@ package com.bandwatch.signal.data
 
 import android.content.Context
 import java.io.InputStream
-import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -16,14 +15,6 @@ enum class TxBandGroup(val label: String) {
 enum class TxLeaseAttribution(val label: String, val caption: String) {
     OPERATOR("Using it", "Leases counted for company using it"),
     HOLDER("License holder", "Leases counted for license holder")
-}
-
-enum class TxMapShadeMode(val label: String, val carrierName: String?) {
-    LEADER("Leader", null),
-    ATT("AT&T", "AT&T"),
-    VERIZON("Verizon", "Verizon"),
-    TMOBILE("T-Mobile", "T-Mobile"),
-    ECHOSTAR("EchoStar", "EchoStar")
 }
 
 data class TxBandMeta(
@@ -69,13 +60,6 @@ data class TxBandData(
     val approx: Boolean
 )
 
-data class TxLeaderResult(
-    val who: String,
-    val mhz: Double,
-    val marginMhz: Double,
-    val isNearTie: Boolean
-)
-
 data class TxCounty(
     val fips: String,
     val name: String,
@@ -108,31 +92,6 @@ data class TxCounty(
 
     fun mhzFor(carrier: String, group: TxBandGroup, attribution: TxLeaseAttribution): Double {
         return totalsFor(group, attribution)[carrier] ?: 0.0
-    }
-
-    fun leaderFor(group: TxBandGroup, attribution: TxLeaseAttribution): TxLeaderResult? {
-        val map = totalsFor(group, attribution)
-        var bestWho: String? = null
-        var bestMhz = -1.0
-        var secondMhz = 0.0
-        for ((who, mhz) in map) {
-            if (mhz <= 0.0) continue
-            if (mhz > bestMhz) {
-                if (bestWho != null) secondMhz = bestMhz
-                bestWho = who
-                bestMhz = mhz
-            } else if (mhz > secondMhz) {
-                secondMhz = mhz
-            }
-        }
-        val winner = bestWho ?: return null
-        val margin = (bestMhz - secondMhz).coerceAtLeast(0.0)
-        return TxLeaderResult(
-            who = winner,
-            mhz = bestMhz,
-            marginMhz = margin,
-            isNearTie = margin < 5.0
-        )
     }
 }
 
@@ -197,19 +156,6 @@ data class TxSpectrumDataset(
     val minLat: Float,
     val maxLat: Float
 ) {
-    fun maxCarrierMhz(
-        carrier: String,
-        group: TxBandGroup,
-        attribution: TxLeaseAttribution
-    ): Double {
-        var maxVal = 0.0
-        for (county in counties) {
-            val v = county.mhzFor(carrier, group, attribution)
-            if (v > maxVal) maxVal = v
-        }
-        return maxVal
-    }
-
     fun findCountyAt(lon: Float, lat: Float): TxCounty? {
         if (lon < minLon || lon > maxLon || lat < minLat || lat > maxLat) return null
         for ((fips, outline) in outlines) {
@@ -588,18 +534,5 @@ object TxSpectrumRepository {
         } else {
             String.format(Locale.US, "%.1f", roundedTenths)
         }
-    }
-
-    fun formatPopulation(pop2000: Int): String {
-        return NumberFormat.getIntegerInstance(Locale.US).format(pop2000)
-    }
-
-    /**
-     * Single-carrier map opacity rule:
-     * `0.15 + 0.8 * (county MHz / carrier's highest county MHz)`, or `0f` (neutral none fill) at zero.
-     */
-    fun singleCarrierOpacity(countyMhz: Double, maxCountyMhz: Double): Float {
-        if (countyMhz <= 0.0 || maxCountyMhz <= 0.0) return 0f
-        return (0.15 + 0.8 * (countyMhz / maxCountyMhz)).coerceIn(0.15, 0.95).toFloat()
     }
 }
