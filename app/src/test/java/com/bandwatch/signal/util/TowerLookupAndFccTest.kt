@@ -77,7 +77,7 @@ class TowerLookupAndFccTest {
     }
 
     @Test
-    fun parseCountyDatasetJson_parsesRealPerCountyHoldingsAndPrioritizesActiveCarrier() {
+    fun parseStateDatasetJson_parsesHoldingsForEachCounty() {
         val stateJson = """
             {
               "v": 1,
@@ -110,18 +110,13 @@ class TowerLookupAndFccTest {
             }
         """.trimIndent()
 
-        val parsed = FccSpectrumRepository.parseCountyDatasetJson(
-            json = stateJson,
-            countyFips = "48201",
-            preferredCarrierKey = "verizon"
-        )
+        val parsed = FccSpectrumRepository.parseStateDatasetJson(stateJson)
         assertNotNull(parsed)
         assertEquals("2026-12-25", parsed!!.updated)
-        assertEquals(2, parsed.carriers.size)
-        // Active carrier (verizon) must be ordered first
-        assertEquals("verizon", parsed.carriers[0].carrierKey)
-        assertEquals(277.0, parsed.carriers[0].sub6Mhz, 0.01)
-        assertEquals("160 MHz", parsed.carriers[0].bands[1].mhzLabel)
+        val harris = parsed.counties["48201"]!!
+        assertEquals(listOf("verizon", "att"), harris.map { it.carrierKey })
+        assertEquals(277.0, harris[0].sub6Mhz, 0.01)
+        assertEquals("160 MHz", harris[0].bands[1].mhzLabel)
     }
 
     @Test

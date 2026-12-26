@@ -37,7 +37,9 @@
    - Hides `PCI`, `TAC`, `eNB`/`gNB`, `Cell ID`/`GCI`/`NCI`, `TA distance`, neighbor PCIs, and personal saved **Tower Labels / Notes** (e.g. `"Home Site"`).
    - Keep the bottom **`County Spectrum`**, **`CellMapper`**, **`Copy GPS`**, and generic **`Tower Note`** buttons visible in Privacy Mode.
 4. **County Spectrum Rules:**
-   - **Only the current carrier** (`CountySpectrumSheet.kt`, `CarrierSpectrum.kt`): one list of bands for the network owner, lowest frequency first, with leases it uses included. Don't bring back other carriers, share bars, the lease switch, the Texas map or external links. The owner found the old screen too cluttered.
+   - **Opens with only the current carrier** (`CountySpectrumSheet.kt`, `CarrierSpectrum.kt`): one list of bands for the network owner, lowest frequency first. Other carriers and the map sit behind the small **Compare** and **Map** buttons, both off by default. The owner wants that data within reach but found it cluttered on the main view, so keep it there.
+   - **The map covers every state** (`SpectrumMap.kt`, `CountyShapes.kt`): outlines are in `app/src/main/assets/county_shapes`, built by `tools/build_county_shapes.py`. Colors come from the same rows as the county screen, so the two always agree. Connecticut's outlines are its old counties; the FCC data has both those and the newer planning regions.
+   - **Leases are only in the Texas data.** The footer says so in other states.
    - **Networks outside the US** get a notice that this is a US-only feature, and no data is loaded.
    - **700 MHz is split by LTE band** (12/17, 13, 14, 29) with `TxSpectrumRepository.splitIntoSubBands`, which also splits mmWave (n258, n260, n261, n262). Band 14 is FirstNet's nationwide license (`WQQE234`) and counts toward AT&T.
    - **CellMapper appears once**, as the bottom button. Do not add it back to the carrier cards.
@@ -52,7 +54,7 @@
 6. **Dual-SIM cells:** `TelephonyManager.getAllCellInfo()` can return every SIM's cells. Use the per-SIM callbacks, and pass any `allCellInfo` result through `SimCellSelector.cellsForSim()`.
 
 ## Key Files
-- `app/src/main/java/com/bandwatch/signal/ui/DashboardScreen.kt` — Main UI, carrier hero cards, Settings sheet, County Spectrum sheet.
+- `app/src/main/java/com/bandwatch/signal/ui/DashboardScreen.kt` — Main UI, carrier hero cards, Settings sheet.
 - `app/src/main/java/com/bandwatch/signal/data/CellularMonitorRepository.kt` — Telephony callbacks, auto active-data SIM switching, cell polling.
 - `app/src/main/java/com/bandwatch/signal/rf/RfBandLookup.kt` — 3GPP LTE/NR lookups, frequency-aware DoD/C-Band/EBS labels, calibrated RSRP bars.
 - `app/src/main/java/com/bandwatch/signal/rf/NetworkModeResolver.kt` — 5G SA/NSA/EN-DC mode resolver.
