@@ -159,20 +159,42 @@ class ScreensTest {
 
     @Test
     fun towerLogListsSightings() {
-        show("tower_log") {
-            TowerLogScreen(
-                sightings = listOf(sighting),
-                privacyMode = false,
-                onSaveCsv = {},
-                onShareCsv = {},
-                onSetNote = { _, _ -> },
-                onDelete = {},
-                onClear = {},
-                onOpenExternalUrl = {},
-                onExit = {}
-            )
-        }
+        val copied = mutableListOf<String>()
+        show("tower_log") { TowerLog(privacyMode = false, copied) }
         compose.onNodeWithText("New radio on top").assertIsDisplayed()
         compose.onNodeWithText("Save CSV").assertIsDisplayed()
+        compose.onNodeWithText("LTE -101 dBm").assertIsDisplayed()
+        compose.onNodeWithText("NR -109 dBm").assertIsDisplayed()
+        compose.onNodeWithText("Copy coordinates").performClick()
+        compose.onNodeWithText("Copy Maps link").performClick()
+        compose.onNodeWithText("Open in Google Maps").assertIsDisplayed()
+        assertEquals(
+            listOf("40.000000, -100.000000", "https://maps.google.com/?q=40.000000,-100.000000"),
+            copied
+        )
+    }
+
+    @Test
+    fun towerLogHidesLocationInPrivacyMode() {
+        show("tower_log_private") { TowerLog(privacyMode = true, mutableListOf()) }
+        compose.onNodeWithText("GPS saved, hidden by Privacy Mode").assertIsDisplayed()
+        compose.onNodeWithText("40.000000, -100.000000").assertDoesNotExist()
+        compose.onNodeWithText("Copy coordinates").assertIsDisplayed()
+    }
+
+    @Composable
+    private fun TowerLog(privacyMode: Boolean, copied: MutableList<String>) {
+        TowerLogScreen(
+            sightings = listOf(sighting),
+            privacyMode = privacyMode,
+            onSaveCsv = {},
+            onShareCsv = {},
+            onSetNote = { _, _ -> },
+            onDelete = {},
+            onClear = {},
+            onCopyText = { _, value, _ -> copied += value },
+            onOpenMap = {},
+            onExit = {}
+        )
     }
 }

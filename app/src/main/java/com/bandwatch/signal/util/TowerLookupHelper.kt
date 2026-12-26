@@ -260,6 +260,17 @@ object TowerLookupHelper {
         }
     }
 
+    /** Opens the Google Maps app, or the browser when it isn't installed. */
+    fun openGoogleMaps(context: Context, url: String) {
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    .setPackage("com.google.android.apps.maps")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.onFailure { openUrl(context, url) }
+    }
+
     fun openUrl(context: Context, url: String) {
         runCatching {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
