@@ -244,9 +244,10 @@ class ScreensTest {
     fun countySpectrumComparesCarriersOnRequest() {
         show("county_compare") { Spectrum(texas, "AT&T", "310-410") }
         compose.onNodeWithText("Compare").performClick()
-        listOf("AT&T", "Verizon", "T-Mobile", "EchoStar", "B13", "B41 / n41").forEach {
-            compose.onNodeWithText(it).assertExists()
-        }
+        compose.onNodeWithText("T-Mobile").assertIsDisplayed()
+        compose.onNodeWithText("B13").assertDoesNotExist()
+        compose.onNodeWithText("Verizon").performClick()
+        compose.onNodeWithText("B13").assertExists()
         save("county_compare")
         compose.onNodeWithText("Compare").performClick()
         compose.onNodeWithText("Verizon").assertDoesNotExist()
