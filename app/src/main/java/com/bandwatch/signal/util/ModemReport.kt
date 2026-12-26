@@ -41,6 +41,7 @@ object ModemReport {
         add("Carrier: ${snapshot.operatorName} (${snapshot.plmn ?: "no PLMN"})")
         add("Mode: ${snapshot.mode.badge}")
         add("Android says: ${snapshot.dataNetworkTypeName}, override ${snapshot.overrideNetworkTypeName}")
+        add("Wi-Fi Calling: ${if (snapshot.isWifiCalling) "yes" else "no"}")
         add("5G cell hidden: ${if (snapshot.modemHidNrCellInNsa) "yes" else "no"}")
         snapshot.hiddenNrSignal?.let {
             add("Hidden 5G signal: RSRP ${it.rsrpDbm.orDash()}, RSRQ ${it.rsrqDb.orDash()}, SINR ${it.sinrDb.orDash()}")

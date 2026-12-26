@@ -91,7 +91,7 @@ class ScreensTest {
         var samsungTaps = 0
         show("dashboard") {
             DashboardScreen(
-                snapshot = hiddenNr,
+                snapshot = hiddenNr.copy(isWifiCalling = true),
                 settings = AppSettings(),
                 fccSpectrumState = FccSpectrumUiState.Idle,
                 towerNotes = emptyMap(),
@@ -120,6 +120,7 @@ class ScreensTest {
             )
         }
         compose.onNodeWithText("Example Wireless • 001-01").assertIsDisplayed()
+        compose.onNodeWithText("Wi-Fi Calling (IWLAN)").assertIsDisplayed()
         compose.onNodeWithText("Log Tower").assertIsDisplayed()
         compose.onNodeWithText("Samsung Band Combos (*#0011#)").performClick()
         assertEquals(1, samsungTaps)

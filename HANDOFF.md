@@ -1,10 +1,10 @@
 # BandWatch — Engineering & AI Handoff Context
 
-> **For the next AI assistant (Antigravity / Claude / etc.):** Read this file first so you have the full project history, user preferences, design constraints, and exact setup without asking the user to repeat themselves.
+> **For the next AI assistant (Antigravity / Claude / etc.):** Read `AGENTS.md` for how to work here, then this file, so you have the full project history, user preferences, design constraints, and exact setup without asking the user to repeat themselves.
 
 ## Current Release
 - **App:** BandWatch (`com.bandwatch.signal`)
-- **Version:** `v2.6.1` (`versionCode = 22`)
+- **Version:** `v2.6.2` (`versionCode = 23`)
 - **Stack:** Kotlin 2.0.21, AGP 8.6.1, Gradle 8.8, Jetpack Compose BOM `2024.10.01`, `minSdk = 29`, `compileSdk = 35`, `targetSdk = 35`.
 - **Target GitHub Repo:** `https://github.com/bandwatch-app/BandWatch`. Keep personal details, employer names and private links out of this repo.
 
@@ -16,6 +16,7 @@
    - **Mode is only `5G SA` or `5G NSA`.** Do not bring back `SA+` / `NSA+`.
    - **Driving Mode and Tower Log** (`DriveModeScreen.kt`, `TowerLogScreen.kt`, `TowerLogStore.kt`): a tap saves at once, then adds GPS if a fix less than 30 seconds old arrives. `ScreensTest` draws the screens to `app/build/screens`.
    - **Samsung Band Combos** shows only on Samsung phones. It opens the dialer with `*#0011` and the user taps the last `#`, because Samsung lets only its own apps open that screen.
+   - **Wi-Fi Calling (IWLAN)** shows in the status ribbon while the SIM is registered over Wi-Fi. Android calls this network type IWLAN.
    - **No iOS Field Test metadata block:** User explicitly rejected `RAT`, `Network Capabilities`, duplicate `PLMN`, `Bundle`, and `Bundle Version` rows—do not re-add them.
    - **No signal history chart** and **no persistent status-bar toggle banner** on the main screen (top-right bell icon toggles the status bar monitor).
    - **5-bar RF spectrum logo** (`ic_bandwatch_mark.xml` / `ic_launcher_foreground.xml`) — do not use a heartbeat/EKG waveform or a SignalCheck Pro-like cell tower icon.
@@ -76,10 +77,6 @@ gradle testDebugUnitTest assembleDebug --no-daemon --console=plain
   `bandwatch-signing-key.txt` holds both the key and its password. Keep it in private storage with a backup.
 - **Old debug key:** `app/debug.keystore` is public. Every release up to `v2.4.0` used it, so it stays only to prove key rotation and to sign debug builds. Never publish an APK signed with it alone.
 - **Debug builds:** they install beside the real app as `BandWatch Test` (`com.bandwatch.signal.debug`).
-- **GitHub Releases:**
-  1. Push a `v*` tag (e.g., `git tag v2.6.1 && git push origin v2.6.1`). `release-apk.yml` runs the unit tests and puts the unsigned APK on the `release-build` branch.
-  2. Sign it: `RELEASE_SIGNING_KEY="$(cat bandwatch-signing-key.txt)" tools/sign_release.sh BandWatch-unsigned.apk BandWatch.apk` (needs `apksigner`, `zipalign` and `keytool`).
-  3. Push `BandWatch.apk` and `source-commit.txt` to the `signed-release` branch (use `git add -f`, since APKs are ignored).
-  4. The owner runs the **Publish Release** workflow, which checks the signature and creates the GitHub Release.
+- **GitHub Releases:** run `tools/release.sh` (see `AGENTS.md`). It starts `release-apk.yml`, which puts the unsigned APK on `release-build`, signs that APK locally, pushes it to `signed-release`, and starts `publish-release.yml`, which checks the signature and creates the GitHub Release.
 - **FCC Weekly Data:** `.github/workflows/fcc-spectrum-weekly.yml` publishes per-county FCC ULS JSON files to the `fcc-data` branch every Monday (and via manual dispatch). `tools/check_fcc_output.py` blocks publishing if counties, states or carriers are missing. Runs from any branch other than `main` publish to `fcc-data-preview` instead, so compare that with `fcc-data` before merging a change to the builder. FCC's server sometimes answers 403; re-run the job.
 - **Phones that hide the 5G cell:** some phones leave the 5G cell out of the cell list in NSA mode but still give its signal in `SignalStrength`. The app then shows that signal with "Band hidden by phone". **Settings → Copy modem report** gives testers a summary to send back, without location or cell IDs.
