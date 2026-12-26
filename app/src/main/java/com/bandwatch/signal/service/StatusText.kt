@@ -14,7 +14,7 @@ internal object StatusText {
         // Phones don't report a tower ID for the 5G side of NSA, so this is the 4G tower there.
         if (showTowerId) snapshot.towerIdLabel?.let { add(it) }
         if (anchor != null) {
-            add(anchor.bandSummary + anchor.primarySignalDbm?.let { " ($it dBm)" }.orEmpty())
+            add("LTE " + anchor.bandSummary + anchor.primarySignalDbm?.let { " ($it dBm)" }.orEmpty())
         } else if (snapshot.modemHidNrCellInNsa) {
             add(snapshot.hiddenNrSignal?.rsrpDbm?.let { "5G NSA ($it dBm)" } ?: "5G NSA")
         }

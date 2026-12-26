@@ -1,6 +1,7 @@
 package com.bandwatch.signal.ui
 
 import android.app.Application
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
@@ -47,6 +48,7 @@ import com.bandwatch.signal.model.withConnectionWidth
 import com.bandwatch.signal.rf.DataSession
 import com.bandwatch.signal.ui.theme.BandWatchTheme
 import com.bandwatch.signal.ui.theme.RfColors
+import com.bandwatch.signal.util.TowerLookupHelper
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -205,6 +207,13 @@ class ScreensTest {
         }
         assertEquals(1, bounds("eNB 100000/8").size)
         compose.onNodeWithText("TAC", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun bandCombosDialsEverythingButTheLastKey() {
+        val intent = TowerLookupHelper.samsungNetworkInfoIntent()
+        assertEquals(Intent.ACTION_DIAL, intent.action)
+        assertEquals("*#0011", intent.data?.schemeSpecificPart)
     }
 
     @Test

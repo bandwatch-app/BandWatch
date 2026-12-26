@@ -240,16 +240,20 @@ object TowerLookupHelper {
         Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
     }
 
+    /** Only Samsung phones have the `*#0011#` network info screen. */
+    val hasSamsungNetworkInfo: Boolean
+        get() = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+
     /**
      * Opens the dialer one key short of Samsung's network info code. Only Samsung's own apps may open that
      * screen, and a dialer won't run a code that another app filled in completely.
      */
+    fun samsungNetworkInfoIntent(): Intent =
+        Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "*#0011", null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
     fun openSamsungNetworkInfoDialer(context: Context) {
         runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", "*#0011", null))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+            context.startActivity(samsungNetworkInfoIntent())
             Toast.makeText(
                 context,
                 "Tap # to finish. If nothing opens, clear it and type *#0011#",
