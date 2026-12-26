@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -15,11 +16,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bandwatch.signal.service.SignalMonitorService
 import com.bandwatch.signal.ui.DashboardScreen
+import com.bandwatch.signal.ui.DriveModeScreen
 import com.bandwatch.signal.ui.MainViewModel
+import com.bandwatch.signal.ui.TowerLogScreen
 import com.bandwatch.signal.ui.theme.BandWatchTheme
 import com.bandwatch.signal.util.TowerLookupHelper
 
@@ -57,6 +64,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val saveCsvLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri -> if (uri != null) viewModel.saveTowerLogCsv(uri) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -79,11 +90,58 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val towerLog by viewModel.towerLog.collectAsStateWithLifecycle()
+                var showDriveMode by rememberSaveable { mutableStateOf(false) }
+                var showTowerLog by rememberSaveable { mutableStateOf(false) }
+
+                if (showDriveMode) {
+                    val fix by viewModel.drivingFix.collectAsStateWithLifecycle()
+                    LifecycleStartEffect(Unit) {
+                        val stop = TowerLookupHelper.startGeoFixUpdates(this@MainActivity) {
+                            viewModel.setDrivingFix(it)
+                        }
+                        onStopOrDispose {
+                            stop()
+                            viewModel.setDrivingFix(null)
+                        }
+                    }
+                    DriveModeScreen(
+                        snapshot = snapshot,
+                        privacyMode = settings.privacyMode,
+                        hasGps = fix?.let { snapshot.timestampMs - it.timestampMs < 10_000 } == true,
+                        logCount = towerLog.size,
+                        onLog = { viewModel.logTower() },
+                        onExit = { showDriveMode = false }
+                    )
+                    return@BandWatchTheme
+                }
+                if (showTowerLog) {
+                    TowerLogScreen(
+                        sightings = towerLog,
+                        privacyMode = settings.privacyMode,
+                        onSaveCsv = { saveCsvLauncher.launch(MainViewModel.TOWER_LOG_FILE_NAME) },
+                        onShareCsv = { viewModel.shareTowerLogCsv() },
+                        onSetNote = { id, note -> viewModel.setTowerLogNote(id, note) },
+                        onDelete = { id -> viewModel.deleteTowerLogEntry(id) },
+                        onClear = { viewModel.clearTowerLog() },
+                        onOpenExternalUrl = { url -> TowerLookupHelper.openUrl(this, url) },
+                        onExit = { showTowerLog = false }
+                    )
+                    return@BandWatchTheme
+                }
+
                 DashboardScreen(
                     snapshot = snapshot,
                     settings = settings,
                     fccSpectrumState = fccSpectrumState,
                     towerNotes = towerNotes,
+                    towerLogCount = towerLog.size,
+                    onLogTower = {
+                        viewModel.logTower()
+                        Toast.makeText(this, "Saved to Tower Log", Toast.LENGTH_SHORT).show()
+                    },
+                    onOpenDriveMode = { showDriveMode = true },
+                    onOpenTowerLog = { showTowerLog = true },
                     onRequestPermissions = { requestCorePermissions() },
                     onOpenLocationSettings = {
                         startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))

@@ -240,7 +240,7 @@ class NetworkModeResolverTest {
         assertEquals("n77" to "-107", StatusBarIconRenderer.resolveIconLines(nsaSnapshot, StatusBarIconMode.BAND_DBM))
         assertEquals("-107" to null, StatusBarIconRenderer.resolveIconLines(nsaSnapshot, StatusBarIconMode.DBM))
         assertEquals("n77" to null, StatusBarIconRenderer.resolveIconLines(nsaSnapshot, StatusBarIconMode.BAND))
-        assertEquals("NSA+" to null, StatusBarIconRenderer.resolveIconLines(nsaSnapshot, StatusBarIconMode.MODE))
+        assertEquals("NSA" to null, StatusBarIconRenderer.resolveIconLines(nsaSnapshot, StatusBarIconMode.MODE))
         assertEquals(-107, nsaSnapshot.displaySignalDbm)
         assertNotNull(nsaSnapshot.combinedBandText)
         assertEquals("B66 + n77", nsaSnapshot.combinedBandText)

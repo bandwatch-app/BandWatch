@@ -6,10 +6,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
 import android.widget.Toast
 import android.os.Build
+import android.os.Bundle
+import android.os.Looper
 import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
 import com.bandwatch.signal.model.CellSnapshot
@@ -108,6 +111,33 @@ object TowerLookupHelper {
         }.onFailure {
             onResult(fallback)
         }
+    }
+
+    /** Keeps GPS running until the returned function is called, so a fix is ready the moment it is needed. */
+    @SuppressLint("MissingPermission")
+    fun startGeoFixUpdates(context: Context, onFix: (GeoFix) -> Unit): () -> Unit {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return {}
+        // Android 10 calls the callbacks below, and crashes if they aren't overridden.
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) = onFix(location.toGeoFix())
+            override fun onProviderEnabled(provider: String) = Unit
+            override fun onProviderDisabled(provider: String) = Unit
+
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+        }
+        val provider = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            lm.hasProvider(LocationManager.FUSED_PROVIDER)
+        ) {
+            LocationManager.FUSED_PROVIDER
+        } else {
+            LocationManager.GPS_PROVIDER
+        }
+        // GPS runs too, because the fused provider can settle for a less exact network position.
+        for (name in setOf(provider, LocationManager.GPS_PROVIDER)) {
+            runCatching { lm.requestLocationUpdates(name, 1_000L, 0f, listener, Looper.getMainLooper()) }
+        }
+        return { lm.removeUpdates(listener) }
     }
 
     private fun Location.toGeoFix(): GeoFix = GeoFix(

@@ -176,7 +176,7 @@ class TowerNoteStore(context: Context) {
             return out
         }
 
-        private fun jsonString(value: String): String {
+        internal fun jsonString(value: String): String {
             val sb = StringBuilder(value.length + 2)
             sb.append('"')
             for (ch in value) {
