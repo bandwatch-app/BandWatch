@@ -88,6 +88,7 @@ class ScreensTest {
 
     @Test
     fun dashboardShowsCarrierBesideMode() {
+        var samsungTaps = 0
         show("dashboard") {
             DashboardScreen(
                 snapshot = hiddenNr,
@@ -98,6 +99,7 @@ class ScreensTest {
                 onLogTower = {},
                 onOpenDriveMode = {},
                 onOpenTowerLog = {},
+                onOpenSamsungNetworkInfo = { samsungTaps++ },
                 onRequestPermissions = {},
                 onOpenLocationSettings = {},
                 onRefreshNow = {},
@@ -119,6 +121,8 @@ class ScreensTest {
         }
         compose.onNodeWithText("Example Wireless • 001-01").assertIsDisplayed()
         compose.onNodeWithText("Log Tower").assertIsDisplayed()
+        compose.onNodeWithText("Samsung Band Combos (*#0011#)").performClick()
+        assertEquals(1, samsungTaps)
     }
 
     private fun showDriveMode(name: String, snapshot: CellularSnapshot, onLog: () -> Unit = {}) = show(name) {

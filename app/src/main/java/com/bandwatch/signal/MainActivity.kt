@@ -140,6 +140,11 @@ class MainActivity : ComponentActivity() {
                         viewModel.logTower()
                         Toast.makeText(this, "Saved to Tower Log", Toast.LENGTH_SHORT).show()
                     },
+                    onOpenSamsungNetworkInfo = if (Build.MANUFACTURER.equals("samsung", ignoreCase = true)) {
+                        { TowerLookupHelper.openSamsungNetworkInfoDialer(this) }
+                    } else {
+                        null
+                    },
                     onOpenDriveMode = { showDriveMode = true },
                     onOpenTowerLog = { showTowerLog = true },
                     onRequestPermissions = { requestCorePermissions() },

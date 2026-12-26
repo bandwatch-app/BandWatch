@@ -113,6 +113,7 @@ fun DashboardScreen(
     onLogTower: () -> Unit,
     onOpenDriveMode: () -> Unit,
     onOpenTowerLog: () -> Unit,
+    onOpenSamsungNetworkInfo: (() -> Unit)?,
     onRequestPermissions: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onRefreshNow: () -> Unit,
@@ -313,6 +314,7 @@ fun DashboardScreen(
                         onLogTower = onLogTower,
                         onOpenDriveMode = onOpenDriveMode,
                         onOpenTowerLog = onOpenTowerLog,
+                        onOpenSamsungNetworkInfo = onOpenSamsungNetworkInfo,
                         activeTowerLabel = if (settings.privacyMode) null else activeTowerNote?.name,
                         onOpenCountySpectrum = {
                             showFccSpectrumSheet = true
@@ -1562,6 +1564,7 @@ private fun RfLookupToolsRow(
     onLogTower: () -> Unit,
     onOpenDriveMode: () -> Unit,
     onOpenTowerLog: () -> Unit,
+    onOpenSamsungNetworkInfo: (() -> Unit)?,
     activeTowerLabel: String?,
     onOpenCountySpectrum: () -> Unit,
     onOpenCellMapper: () -> Unit,
@@ -1706,6 +1709,15 @@ private fun RfLookupToolsRow(
         ) {
             TextToolButton("Driving Mode", RfColors.TextPrimary, onOpenDriveMode, Modifier.weight(1f))
             TextToolButton("Tower Log ($towerLogCount)", RfColors.TextPrimary, onOpenTowerLog, Modifier.weight(1f))
+        }
+
+        if (onOpenSamsungNetworkInfo != null) {
+            TextToolButton(
+                "Samsung Band Combos (*#0011#)",
+                RfColors.TextPrimary,
+                onOpenSamsungNetworkInfo,
+                Modifier.fillMaxWidth()
+            )
         }
 
         Button(

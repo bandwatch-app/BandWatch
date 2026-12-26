@@ -11,6 +11,7 @@ Requires Android 10 or newer. Your phone may ask you to allow installs from your
 - **Real 5G status:** tells apart 5G standalone (SA), 5G non-standalone (NSA) and LTE, instead of relying on the icon your carrier shows.
 - **Tower details:** PCI, TAC, eNB/gNB, cell ID, neighbor cells and timing advance, where your phone reports them.
 - **County spectrum:** shows how much spectrum Verizon, AT&T, T-Mobile and others hold in any of 3,247 U.S. counties and county equivalents, built from FCC license records. Texas has a detailed view with a map.
+- **Samsung shortcut:** on Galaxy phones, a button starts the `*#0011#` network screen, which shows the real band combos.
 - **Dual SIM:** follows the SIM you use for data, or stays on the one you pick.
 - **Status bar monitor:** an optional icon that keeps your band and signal in view while you use other apps.
 - **AT&T and Cricket site types:** a best guess at whether you are on a small cell or an indoor system.
