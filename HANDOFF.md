@@ -79,7 +79,7 @@ gradle testDebugUnitTest assembleDebug --no-daemon --console=plain
 *(Note: `settings.gradle.kts` puts Google's Maven Central mirror first to avoid Maven Central 429s; use preinstalled `gradle` rather than `gradle wrapper`.)*
 
 ## Release Workflow
-- **Pull requests:** `.github/workflows/pr-build.yml` runs the unit tests and uploads a test APK for each pull request.
+- **Pull requests:** `.github/workflows/pr-build.yml` runs the unit tests for each pull request. It uploads no APK. For one to try on a phone, use `tools/release.sh --test` (see `AGENTS.md`).
 - **Release signing:** `tools/sign_release.sh` signs releases with a private key that is never stored on GitHub (alias `bandwatch`). It reads the key from the `RELEASE_SIGNING_KEY` environment variable. Never commit or print the key. If it is lost, installed copies can no longer be updated.
 - **Creating the key (once):** needs `keytool`, which comes with any JDK. The password must not contain a colon or spaces.
   ```bash
@@ -91,6 +91,6 @@ gradle testDebugUnitTest assembleDebug --no-daemon --console=plain
   `bandwatch-signing-key.txt` holds both the key and its password. Keep it in private storage with a backup.
 - **Old debug key:** `app/debug.keystore` is public. Every release up to `v2.4.0` used it, so it stays only to prove key rotation and to sign debug builds. Never publish an APK signed with it alone.
 - **Debug builds:** they install beside the real app as `BandWatch Test` (`com.bandwatch.signal.debug`).
-- **GitHub Releases:** run `tools/release.sh` (see `AGENTS.md`). It starts `release-apk.yml`, which puts the unsigned APK on `release-build`, signs that APK locally, pushes it to `signed-release`, and starts `publish-release.yml`, which checks the signature and creates the GitHub Release.
+- **GitHub Releases:** run `tools/release.sh` (see `AGENTS.md`). It starts `release-apk.yml`, which puts the unsigned APK on `release-build`, signs that APK locally, pushes it to `signed-release`, and starts `publish-release.yml`, which checks the signature creates the GitHub Release, and removes the APKs of older releases. `signed-release` holds one commit, so old APKs are not in its history either.
 - **FCC Weekly Data:** `.github/workflows/fcc-spectrum-weekly.yml` publishes per-county FCC ULS JSON files to the `fcc-data` branch every Monday (and via manual dispatch). `tools/check_fcc_output.py` and `tools/us_spectrum/check.py` block publishing if counties or carriers are missing, a carrier has more MHz than a band holds, or Harris County, Texas doesn't match its hand-checked figures. Runs from any branch other than `main` publish to `fcc-data-preview` instead, so compare that with `fcc-data` before merging a change to the builder. FCC's server sometimes answers 403; re-run the job.
 - **Phones that hide the 5G cell:** some phones leave the 5G cell out of the cell list in NSA mode but still give its signal in `SignalStrength`. The app then shows that signal with "Band hidden by phone". **Settings → Copy modem report** gives testers a summary to send back, without location or cell IDs.

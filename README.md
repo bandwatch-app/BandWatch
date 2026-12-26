@@ -2,7 +2,7 @@
 
 **See which 4G and 5G bands your Android phone is really using.** No root, no ads, no account.
 
-[**Download the latest APK**](https://github.com/bandwatch-app/BandWatch/releases/latest/download/BandWatch.apk) · [All releases](https://github.com/bandwatch-app/BandWatch/releases)
+[**Download the latest APK**](https://github.com/bandwatch-app/BandWatch/releases/latest/download/BandWatch.apk) · [Release notes](https://github.com/bandwatch-app/BandWatch/releases)
 
 Requires Android 10 or newer. Your phone may ask you to allow installs from your browser.
 
