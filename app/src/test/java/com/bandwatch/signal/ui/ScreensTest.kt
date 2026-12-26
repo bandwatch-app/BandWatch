@@ -4,9 +4,11 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
@@ -41,6 +43,7 @@ import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.DuplexMode
 import com.bandwatch.signal.model.NetworkTech
 import com.bandwatch.signal.model.SimSlotInfo
+import com.bandwatch.signal.model.withConnectionWidth
 import com.bandwatch.signal.rf.DataSession
 import com.bandwatch.signal.ui.theme.BandWatchTheme
 import com.bandwatch.signal.ui.theme.RfColors
@@ -135,6 +138,7 @@ class ScreensTest {
             onLogTower = {},
             onOpenDriveMode = {},
             onOpenTowerLog = {},
+            onOpenMiniWindow = {},
             onOpenSamsungNetworkInfo = onSamsung,
             onRequestPermissions = {},
             onOpenLocationSettings = {},
@@ -201,6 +205,57 @@ class ScreensTest {
         }
         assertEquals(1, bounds("eNB 100000/8").size)
         compose.onNodeWithText("TAC", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun miniWindowShowsBothBands() {
+        val anchor = lte.withConnectionWidth(listOf(15_000))
+        show("dash_pip") {
+            Box(Modifier.size(200.dp, 160.dp)) {
+                PipScreen(
+                    cricket.copy(
+                        primaryCell = anchor.copy(sinrDb = 9),
+                        secondaryCells = listOf(nr.copy(sinrDb = 12)),
+                        modemHidNrCellInNsa = false,
+                        carrierBandwidthsKhz = listOf(15_000)
+                    ),
+                    showTowerIds = true
+                )
+            }
+        }
+        listOf("n77", "-109", "3.84 GHz • SINR 12", "B2", "-101", "15 MHz wide • SINR 9", "eNB 100000").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun miniWindowFitsAHidden5gBand() {
+        show("dash_pip_hidden") {
+            Box(Modifier.size(200.dp, 160.dp)) { PipScreen(cricket, showTowerIds = false) }
+        }
+        compose.onNodeWithText("Band hidden by phone").assertIsDisplayed()
+        compose.onNodeWithText("5xCA 10+20+10+10+15 MHz").assertIsDisplayed()
+        compose.onNodeWithText("eNB", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun anchorWidthComesFromTheConnection() {
+        assertEquals(15_000, lte.withConnectionWidth(listOf(15_000)).bandwidthKhz)
+        assertEquals(20_000, lte.copy(bandwidthKhz = 20_000).withConnectionWidth(listOf(15_000)).bandwidthKhz)
+        assertEquals(null, lte.withConnectionWidth(listOf(15_000, 20_000)).bandwidthKhz)
+        assertEquals(null, lte.withConnectionWidth(listOf(100_000)).bandwidthKhz)
+        assertEquals(null, nr.withConnectionWidth(listOf(15_000)).bandwidthKhz)
+        show("dash_anchor_width") {
+            Dashboard(
+                cricket.copy(
+                    primaryCell = lte.withConnectionWidth(listOf(15_000)),
+                    secondaryCells = listOf(nr),
+                    modemHidNrCellInNsa = false,
+                    carrierBandwidthsKhz = listOf(15_000)
+                )
+            )
+        }
+        compose.onNodeWithText("1900 PCS • 15 MHz").assertIsDisplayed()
     }
 
     @Test

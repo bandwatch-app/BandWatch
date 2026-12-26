@@ -266,4 +266,4 @@ private fun DriveLogButton(
 
 /** Sizes here are already large, so they don't grow again with the system font size and overflow the screen. */
 @Composable
-private fun Dp.asSp(): TextUnit = with(LocalDensity.current) { toSp() }
+internal fun Dp.asSp(): TextUnit = with(LocalDensity.current) { toSp() }
