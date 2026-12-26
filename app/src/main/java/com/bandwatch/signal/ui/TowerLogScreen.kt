@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,7 +57,8 @@ internal fun TowerLogScreen(
     onSetNote: (Long, String) -> Unit,
     onDelete: (Long) -> Unit,
     onClear: () -> Unit,
-    onOpenExternalUrl: (String) -> Unit,
+    onCopyText: (label: String, value: String, toast: String) -> Unit,
+    onOpenMap: (String) -> Unit,
     onExit: () -> Unit
 ) {
     BackHandler(onBack = onExit)
@@ -125,7 +128,8 @@ internal fun TowerLogScreen(
                 SightingRow(
                     sighting = sighting,
                     privacyMode = privacyMode,
-                    onOpenMap = onOpenExternalUrl,
+                    onCopyText = onCopyText,
+                    onOpenMap = onOpenMap,
                     onEditNote = { editing = sighting },
                     onDelete = { deleting = sighting }
                 )
@@ -194,10 +198,12 @@ private fun ConfirmDelete(title: String, onConfirm: () -> Unit, onDismiss: () ->
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SightingRow(
     sighting: TowerSighting,
     privacyMode: Boolean,
+    onCopyText: (label: String, value: String, toast: String) -> Unit,
     onOpenMap: (String) -> Unit,
     onEditNote: () -> Unit,
     onDelete: () -> Unit
@@ -212,12 +218,20 @@ private fun SightingRow(
                 color = RfColors.TextPrimary,
                 modifier = Modifier.weight(1f)
             )
-            Text(
-                text = sighting.rsrpDbm?.let { "$it dBm" } ?: "-- dBm",
-                fontSize = 15.sp,
-                fontFamily = FontFamily.Monospace,
-                color = RfColors.TextSecondary
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                val signals = listOfNotNull(
+                    sighting.lteRsrpDbm?.let { "LTE $it dBm" },
+                    sighting.nrRsrpDbm?.let { "NR $it dBm" }
+                ).ifEmpty { listOf(sighting.rsrpDbm?.let { "$it dBm" } ?: "-- dBm") }
+                signals.forEach { signal ->
+                    Text(
+                        text = signal,
+                        fontSize = 14.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = RfColors.TextSecondary
+                    )
+                }
+            }
         }
         Text(
             text = listOfNotNull(
@@ -233,20 +247,19 @@ private fun SightingRow(
             fontSize = 12.sp,
             color = RfColors.TextMuted
         )
-        if (!privacyMode) {
-            val lat = sighting.latitude
-            val lon = sighting.longitude
-            Text(
-                text = if (lat != null && lon != null) {
-                    TowerLookupHelper.formatCoordinates(lat, lon)
-                } else {
-                    "No GPS fix for this one"
-                },
-                fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace,
-                color = RfColors.TextMuted
-            )
-        }
+        val lat = sighting.latitude
+        val lon = sighting.longitude
+        val coordinates = if (lat != null && lon != null) TowerLookupHelper.formatCoordinates(lat, lon) else null
+        Text(
+            text = when {
+                coordinates == null -> "No GPS fix for this one"
+                privacyMode -> "GPS saved, hidden by Privacy Mode"
+                else -> coordinates
+            },
+            fontSize = 12.sp,
+            fontFamily = FontFamily.Monospace,
+            color = RfColors.TextMuted
+        )
         if (sighting.note.isNotEmpty() && !privacyMode) {
             Text(
                 text = sighting.note,
@@ -255,10 +268,22 @@ private fun SightingRow(
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
-        Row {
-            sighting.mapsUrl?.takeIf { !privacyMode }?.let { url ->
-                TextButton(onClick = { onOpenMap(url) }) { Text("Map", fontSize = 12.sp) }
+        // These stay in Privacy Mode, since they don't show the location on screen.
+        val mapsUrl = sighting.mapsUrl
+        if (coordinates != null && mapsUrl != null) {
+            FlowRow {
+                TextButton(onClick = { onCopyText("Coordinates", coordinates, "Coordinates copied") }) {
+                    Text("Copy coordinates", fontSize = 12.sp)
+                }
+                TextButton(onClick = { onCopyText("Google Maps link", mapsUrl, "Maps link copied") }) {
+                    Text("Copy Maps link", fontSize = 12.sp)
+                }
+                TextButton(onClick = { onOpenMap(mapsUrl) }) {
+                    Text("Open in Google Maps", fontSize = 12.sp)
+                }
             }
+        }
+        Row {
             TextButton(onClick = onEditNote) {
                 Text(if (sighting.note.isEmpty()) "Add note" else "Edit note", fontSize = 12.sp)
             }

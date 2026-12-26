@@ -42,6 +42,17 @@ data class TowerSighting(
             null
         }
 
+    /** Read from [cells], so entries saved by older versions have them too. */
+    val lteRsrpDbm: Int?
+        get() = rsrpOf(NetworkTech.LTE)
+
+    val nrRsrpDbm: Int?
+        get() = rsrpOf(NetworkTech.NR)
+
+    private fun rsrpOf(tech: NetworkTech): Int? = cells.split(" | ")
+        .filter { it.startsWith("${tech.name} ") }
+        .firstNotNullOfOrNull { cell -> RSRP_TEXT.find(cell)?.groupValues?.get(1)?.toIntOrNull() }
+
     val siteLabel: String?
         get() = enbId?.let { "eNB $it" } ?: gnbId?.let { "gNB $it" } ?: cellId?.let { "Cell $it" }
 
@@ -60,6 +71,8 @@ data class TowerSighting(
     companion object {
         /** A car covers about half a mile in this time at highway speed. */
         const val MAX_FIX_AGE_MS = 30_000L
+
+        private val RSRP_TEXT = Regex("RSRP (-?\\d+)")
 
         fun from(snapshot: CellularSnapshot, timeMs: Long, id: Long = timeMs): TowerSighting {
             val serving = snapshot.activeServingCells
@@ -194,7 +207,8 @@ class TowerLogStore(context: Context) {
 
         private val CSV_HEADER = listOf(
             "timestamp", "latitude", "longitude", "gps_accuracy_m", "maps_link", "carrier", "plmn", "network",
-            "enb_id", "sector_id", "gnb_id", "cell_id", "tac", "bands", "rsrp_dbm", "cells", "note"
+            "enb_id", "sector_id", "gnb_id", "cell_id", "tac", "bands",
+            "lte_rsrp_dbm", "nr_rsrp_dbm", "cells", "note"
         )
 
         fun toCsv(list: List<TowerSighting>, zone: ZoneId = ZoneId.systemDefault()): String =
@@ -206,7 +220,7 @@ class TowerLogStore(context: Context) {
                     s.latitude, s.longitude, s.accuracyMeters?.let { Math.round(it) }, s.mapsUrl,
                     s.carrier, s.plmn, s.network,
                     s.enbId, s.sectorId, s.gnbId, s.cellId, s.tac,
-                    s.bands, s.rsrpDbm, s.cells, s.note
+                    s.bands, s.lteRsrpDbm, s.nrRsrpDbm, s.cells, s.note
                 )
             }).joinToString("\r\n", postfix = "\r\n") { row -> row.joinToString(",") { csvField(it) } }
 

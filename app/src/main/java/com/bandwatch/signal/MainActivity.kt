@@ -124,7 +124,8 @@ class MainActivity : ComponentActivity() {
                         onSetNote = { id, note -> viewModel.setTowerLogNote(id, note) },
                         onDelete = { id -> viewModel.deleteTowerLogEntry(id) },
                         onClear = { viewModel.clearTowerLog() },
-                        onOpenExternalUrl = { url -> TowerLookupHelper.openUrl(this, url) },
+                        onCopyText = { label, value, toast -> TowerLookupHelper.copyText(this, label, value, toast) },
+                        onOpenMap = { url -> TowerLookupHelper.openGoogleMaps(this, url) },
                         onExit = { showTowerLog = false }
                     )
                     return@BandWatchTheme

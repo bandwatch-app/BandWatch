@@ -49,9 +49,9 @@ class TowerLogStoreTest {
         val csv = TowerLogStore.toCsv(listOf(sighting), ZoneId.of("America/Denver"))
         assertEquals(
             "timestamp,latitude,longitude,gps_accuracy_m,maps_link,carrier,plmn,network," +
-                "enb_id,sector_id,gnb_id,cell_id,tac,bands,rsrp_dbm,cells,note\r\n" +
+                "enb_id,sector_id,gnb_id,cell_id,tac,bands,lte_rsrp_dbm,nr_rsrp_dbm,cells,note\r\n" +
                 "2023-11-14T15:13:20-07:00,40.0,-100.0,5,\"https://maps.google.com/?q=40.000000,-100.000000\"," +
-                "\"Example, Wireless\",001-01,5G NSA,100000,8,,25600008,4000,B2 + 5G NR,-101," +
+                "\"Example, Wireless\",001-01,5G NSA,100000,8,,25600008,4000,B2 + 5G NR,-101,-98," +
                 "LTE B2 EARFCN 1100 PCI 185 RSRP -101 | NR band hidden RSRP -98," +
                 "\"'=New \"\"radio\"\"\nup top\"\r\n",
             csv

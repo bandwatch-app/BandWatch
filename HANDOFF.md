@@ -4,7 +4,7 @@
 
 ## Current Release
 - **App:** BandWatch (`com.bandwatch.signal`)
-- **Version:** `v2.6.2` (`versionCode = 23`)
+- **Version:** `v2.6.3` (`versionCode = 24`)
 - **Stack:** Kotlin 2.0.21, AGP 8.6.1, Gradle 8.8, Jetpack Compose BOM `2024.10.01`, `minSdk = 29`, `compileSdk = 35`, `targetSdk = 35`.
 - **Target GitHub Repo:** `https://github.com/bandwatch-app/BandWatch`. Keep personal details, employer names and private links out of this repo.
 
@@ -14,7 +14,7 @@
    - Flat typographic top status ribbon (no glowing/boxed pills on non-interactive tags like `5G NSA` or `EN-DC`, and **no `• HH:mm:ss` timestamp** on the right side).
    - **Carrier and PLMN** sit at the right end of the status ribbon, not under the app name.
    - **Mode is only `5G SA` or `5G NSA`.** Do not bring back `SA+` / `NSA+`.
-   - **Driving Mode and Tower Log** (`DriveModeScreen.kt`, `TowerLogScreen.kt`, `TowerLogStore.kt`): a tap saves at once, then adds GPS if a fix less than 30 seconds old arrives. `ScreensTest` draws the screens to `app/build/screens`.
+   - **Driving Mode and Tower Log** (`DriveModeScreen.kt`, `TowerLogScreen.kt`, `TowerLogStore.kt`): a tap saves at once, then adds GPS if a fix less than 30 seconds old arrives. Entries label LTE and NR signal separately. The copy and Google Maps buttons stay in Privacy Mode, but the coordinates are hidden. `ScreensTest` draws the screens to `app/build/screens`.
    - **Samsung Band Combos** shows only on Samsung phones. It opens the dialer with `*#0011` and the user taps the last `#`, because Samsung lets only its own apps open that screen.
    - **Wi-Fi Calling (IWLAN)** shows in the status ribbon while the SIM is registered over Wi-Fi. Android calls this network type IWLAN.
    - **No iOS Field Test metadata block:** User explicitly rejected `RAT`, `Network Capabilities`, duplicate `PLMN`, `Bundle`, and `Bundle Version` rows—do not re-add them.
