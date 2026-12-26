@@ -268,13 +268,11 @@ data class CellularSnapshot(
 
     val caBadgeLabel: String?
         get() {
-            val bands = activeServingCells.map { it.bandSummary }.distinct()
             val hasMultiCell = secondaryCells.isNotEmpty()
             return when {
-                mode.is5G && !mode.isStandalone && hasMultiCell ->
-                    if (secondaryCells.size > 1) "EN-DC • ${activeServingCells.size}CC" else "EN-DC • ${bands.joinToString(" + ")}"
+                // NSA already means one 4G and one 5G band, and both are listed below.
                 mode.is5G && !mode.isStandalone ->
-                    "EN-DC"
+                    if (secondaryCells.size > 1) "CA (${activeServingCells.size}CC)" else null
                 mode == ConnectionMode.NR_SA_PLUS && hasMultiCell ->
                     "NR-CA (${activeServingCells.size}CC)"
                 mode == ConnectionMode.NR_SA_PLUS ->

@@ -142,6 +142,7 @@ fun DashboardScreen(
         containerColor = RfColors.Background,
         topBar = {
             TopAppBar(
+                expandedHeight = 52.dp,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = RfColors.Background,
                     titleContentColor = RfColors.TextPrimary
@@ -229,7 +230,6 @@ fun DashboardScreen(
                         onSelectAutoSim = onSelectAutoSim,
                         onSelectSim = onSelectSim
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
 
@@ -428,7 +428,7 @@ private fun StatusModeRibbon(snapshot: CellularSnapshot) {
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 2.dp),
+            .padding(top = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -483,7 +483,7 @@ private fun MinimalCarrierSection(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggleExpand)
-            .padding(vertical = 14.dp)
+            .padding(vertical = 12.dp)
     ) {
         // Row 1: Huge Band + Spectrum on left | Calibrated Bars + Big RSRP on right
         Row(
@@ -581,12 +581,6 @@ private fun MinimalCarrierSection(
                 cell.pci?.let { add("PCI" to it.toString()) }
             }
         }
-        if (rfPairs.isNotEmpty()) {
-            InlineTelemetryLine(pairs = rfPairs)
-        }
-        if (isFirstSection) {
-            snapshot.aggregatedWidths?.let { InlineTelemetryLine(pairs = listOf(it)) }
-        }
 
         // Row 4: Tower identity + TAC + TA distance (completely omitted in Privacy Mode)
         val towerPairs = if (privacyMode) {
@@ -606,19 +600,21 @@ private fun MinimalCarrierSection(
             }
         }
 
+        val lines = listOfNotNull(
+            rfPairs,
+            snapshot.aggregatedWidths?.takeIf { isFirstSection }?.let { listOf(it) },
+            towerPairs
+        ).filter { it.isNotEmpty() }
+        lines.dropLast(1).forEach { InlineTelemetryLine(pairs = it) }
+
+        // The details toggle shares the last line, so it never needs a row of its own.
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = if (towerPairs.isNotEmpty()) 4.dp else 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (towerPairs.isNotEmpty()) {
-                Box(modifier = Modifier.weight(1f)) {
-                    InlineTelemetryLine(pairs = towerPairs)
-                }
-            } else {
-                Spacer(modifier = Modifier.weight(1f))
+            Box(modifier = Modifier.weight(1f)) {
+                lines.lastOrNull()?.let { InlineTelemetryLine(pairs = it) }
             }
 
             Row(

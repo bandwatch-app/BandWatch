@@ -32,6 +32,7 @@
      - `n41` → **`2.5 GHz EBS / BRS`**
    - **AT&T / Cricket site badge:** Keep `CarrierSiteClassifier.kt` showing `ATT iDAS`, `ATT SC`, etc. on AT&T/Cricket (`310-410` / `313-100`).
    - **Status bar monitor (`SignalMonitorService.kt`):** Must completely remove the notification (`stopForeground(STOP_FOREGROUND_REMOVE)` + `cancel(NOTIFICATION_ID)`) when toggled OFF, and throttle updates cleanly so the icon never freezes on Samsung.
+   - **Keep the dashboard compact:** the mode and carrier share one line on NSA as they do on LTE, so don't repeat the bands there. The `RSRQ/SINR` toggle shares each band's last line.
 3. **Privacy Mode:**
    - Toggle lives inside **Settings** (no top-bar eye icon, no `"PRIVATE"` badge on screen).
    - Hides `PCI`, `TAC`, `eNB`/`gNB`, `Cell ID`/`GCI`/`NCI`, `TA distance`, neighbor PCIs, and personal saved **Tower Labels / Notes** (e.g. `"Home Site"`).
