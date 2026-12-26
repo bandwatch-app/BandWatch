@@ -314,6 +314,14 @@ object NetworkModeResolver {
         else -> false
     }
 
+    /**
+     * Android names IWLAN over a working cellular connection only when it routes some of the SIM's traffic
+     * over Wi-Fi, which is what Wi-Fi Calling does. A SIM can also register over Wi-Fi with Wi-Fi Calling off,
+     * and without cellular Android names IWLAN for that alone, so neither counts here.
+     */
+    fun isWifiCalling(dataNetworkType: Int, onCellular: Boolean): Boolean =
+        onCellular && dataNetworkType == TelephonyManager.NETWORK_TYPE_IWLAN
+
     fun networkTypeName(type: Int): String = when (type) {
         TelephonyManager.NETWORK_TYPE_NR -> "NR (5G)"
         TelephonyManager.NETWORK_TYPE_LTE -> "LTE (4G)"

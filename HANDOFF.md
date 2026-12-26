@@ -21,7 +21,7 @@
    - **Phone name and network owner:** the status ribbon shows both, such as `cricket • AT&T 310-410`. `NetworkOwner.kt` gets the owner from the PLMN. SIM buttons keep the names from the phone. Other places, such as the Tower Log, show the owner. The logo, carrier name and divider take a subtle brand color. Signal values keep their own quality colors.
    - **Notification frequency** is in GHz (`2.355 GHz`), except below 1 GHz.
    - **Carrier widths** come from `ServiceState.getCellBandwidths()`, which has no band names. The first card shows them (`5xCA 10+20+10+10+15 MHz`) only when there are two or more. A single width stays a small note in Settings.
-   - **Wi-Fi Calling (IWLAN)** shows in the status ribbon while the SIM is registered over Wi-Fi. Android calls this network type IWLAN.
+   - **Wi-Fi Calling (IWLAN)** shows only when Android's data network type is IWLAN while cellular also works. Do not use Wi-Fi registration for it: phones register over Wi-Fi with Wi-Fi Calling off, which put the label on the wrong SIM before `v2.6.12`. Apps can't read the Wi-Fi Calling setting.
    - **No iOS Field Test metadata block:** User explicitly rejected `RAT`, `Network Capabilities`, duplicate `PLMN`, `Bundle`, and `Bundle Version` rows—do not re-add them.
    - **No signal history chart** and **no persistent status-bar toggle banner** on the main screen (top-right bell icon toggles the status bar monitor).
    - **5-bar RF spectrum logo** (`ic_bandwatch_mark.xml` / `ic_launcher_foreground.xml`) — do not use a heartbeat/EKG waveform or a SignalCheck Pro-like cell tower icon.

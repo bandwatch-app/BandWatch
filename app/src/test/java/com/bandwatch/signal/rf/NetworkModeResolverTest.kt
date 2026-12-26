@@ -278,4 +278,11 @@ class NetworkModeResolverTest {
         assertEquals("n77", res.secondaryCells[0].bandSummary)
         assertEquals("B2", res.secondaryCells[1].bandSummary)
     }
+
+    @Test
+    fun wifiCallingNeedsIwlanWhileCellularWorks() {
+        assertTrue(NetworkModeResolver.isWifiCalling(TelephonyManager.NETWORK_TYPE_IWLAN, onCellular = true))
+        assertFalse(NetworkModeResolver.isWifiCalling(TelephonyManager.NETWORK_TYPE_LTE, onCellular = true))
+        assertFalse(NetworkModeResolver.isWifiCalling(TelephonyManager.NETWORK_TYPE_IWLAN, onCellular = false))
+    }
 }
