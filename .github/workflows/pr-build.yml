@@ -27,13 +27,6 @@ jobs:
       - name: Run unit tests and build APKs
         run: gradle testDebugUnitTest assembleDebug assembleRelease --no-daemon --console=plain
 
-      - name: Print screens
-        if: always()
-        run: |
-          for f in app/build/screens/*.png; do
-            echo "SCREEN-BEGIN $(basename "$f")"; base64 -w 800 "$f"; echo "SCREEN-END"
-          done
-
       - name: Check release signing with a throwaway key
         run: |
           keystore="$RUNNER_TEMP/throwaway.keystore"
