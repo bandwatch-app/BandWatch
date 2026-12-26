@@ -451,6 +451,17 @@ private fun StatusModeRibbon(snapshot: CellularSnapshot) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(end = 12.dp)
         )
+        if (snapshot.isWifiCalling) {
+            Text(
+                text = "Wi-Fi Calling (IWLAN)",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace,
+                color = RfColors.SaBright,
+                maxLines = 1,
+                modifier = Modifier.padding(end = 12.dp)
+            )
+        }
         if (snapshot.hasRequiredPermissions) {
             Text(
                 text = carrierText,

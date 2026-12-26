@@ -9,6 +9,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
+import android.telephony.AccessNetworkConstants
 import android.telephony.CellInfo
 import android.telephony.CellSignalStrengthLte
 import android.telephony.CellSignalStrengthNr
@@ -87,6 +88,9 @@ class CellularMonitorRepository(
 
     @Volatile
     private var latestIsRoaming: Boolean = false
+
+    @Volatile
+    private var latestIsOnWlan: Boolean = false
 
     @Volatile
     private var latestFallbackDbm: Int? = null
@@ -314,6 +318,7 @@ class CellularMonitorRepository(
         latestServiceState = ServiceState.STATE_IN_SERVICE
         latestOperatorName = null
         latestIsRoaming = false
+        latestIsOnWlan = false
         latestFallbackDbm = null
         latestNrSignal = null
         latestCarrierBandwidthsKhz = emptyList()
@@ -454,6 +459,7 @@ class CellularMonitorRepository(
                 latestOperatorName = serviceState.operatorAlphaLong?.takeIf { it.isNotBlank() }
                     ?: serviceState.operatorAlphaShort?.takeIf { it.isNotBlank() }
                 latestIsRoaming = serviceState.roaming
+                latestIsOnWlan = isRegisteredOverWifi(serviceState)
                 latestCarrierBandwidthsKhz = extractCarrierBandwidths(serviceState)
                 emitSnapshot()
             }
@@ -503,6 +509,7 @@ class CellularMonitorRepository(
                     latestOperatorName = serviceState.operatorAlphaLong?.takeIf { it.isNotBlank() }
                         ?: serviceState.operatorAlphaShort?.takeIf { it.isNotBlank() }
                     latestIsRoaming = serviceState.roaming
+                    latestIsOnWlan = isRegisteredOverWifi(serviceState)
                     latestCarrierBandwidthsKhz = extractCarrierBandwidths(serviceState)
                     emitSnapshot()
                 }
@@ -581,6 +588,7 @@ class CellularMonitorRepository(
                 if (activeSubId == boundSubId) {
                     latestServiceState = ss.state
                     latestIsRoaming = ss.roaming
+                    latestIsOnWlan = isRegisteredOverWifi(ss)
                     latestCarrierBandwidthsKhz = extractCarrierBandwidths(ss)
                     val op = ss.operatorAlphaLong?.takeIf { it.isNotBlank() }
                         ?: ss.operatorAlphaShort?.takeIf { it.isNotBlank() }
@@ -631,6 +639,8 @@ class CellularMonitorRepository(
         }
 
         val simSlots = loadSimSlots()
+        val voiceNetworkType = runCatching { activeTelephonyManager.voiceNetworkType }
+            .getOrDefault(TelephonyManager.NETWORK_TYPE_UNKNOWN)
         val dataNetType = runCatching {
             val tmType = activeTelephonyManager.dataNetworkType
             if (tmType != TelephonyManager.NETWORK_TYPE_UNKNOWN) {
@@ -689,6 +699,7 @@ class CellularMonitorRepository(
             operatorName = operatorName,
             plmn = rawPlmn,
             isRoaming = latestIsRoaming,
+            isWifiCalling = latestIsOnWlan || voiceNetworkType == TelephonyManager.NETWORK_TYPE_IWLAN,
             mode = resolution.mode,
             modeReason = reason,
             dataNetworkTypeName = NetworkModeResolver.networkTypeName(effectiveDataType),
@@ -706,6 +717,14 @@ class CellularMonitorRepository(
             siteTypeDetail = siteClass?.detail
         )
     }
+
+    /** Android calls the carrier's tunnel over Wi-Fi "IWLAN". Phones keep it up only for Wi-Fi Calling. */
+    @Suppress("DEPRECATION")
+    private fun isRegisteredOverWifi(serviceState: ServiceState): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            serviceState.networkRegistrationInfoList.any {
+                it.transportType == AccessNetworkConstants.TRANSPORT_TYPE_WLAN && it.isRegistered
+            }
 
     private fun extractCarrierBandwidths(serviceState: ServiceState): List<Int> =
         serviceState.cellBandwidths.filter { it > 0 && it != Int.MAX_VALUE }

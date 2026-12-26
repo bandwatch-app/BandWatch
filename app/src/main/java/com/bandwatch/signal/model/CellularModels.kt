@@ -195,6 +195,8 @@ data class CellularSnapshot(
     val operatorName: String = "Unknown Carrier",
     val plmn: String? = null,
     val isRoaming: Boolean = false,
+    /** The SIM is registered over Wi-Fi, so calls and texts go through Wi-Fi Calling. */
+    val isWifiCalling: Boolean = false,
     val mode: ConnectionMode = ConnectionMode.UNKNOWN,
     val modeReason: String = "Waiting for cellular telemetry...",
     val dataNetworkTypeName: String = "UNKNOWN",
