@@ -56,9 +56,9 @@ import androidx.compose.ui.unit.sp
 import com.bandwatch.signal.data.CarrierSpectrum
 import com.bandwatch.signal.data.CountyShapesRepository
 import com.bandwatch.signal.data.FccSpectrumUiState
+import com.bandwatch.signal.data.SpectrumFormat
 import com.bandwatch.signal.data.SpectrumTotals
 import com.bandwatch.signal.data.StateShapes
-import com.bandwatch.signal.data.TxSpectrumRepository
 import com.bandwatch.signal.data.UsCountyEntry
 import com.bandwatch.signal.rf.NetworkOwner
 import com.bandwatch.signal.ui.theme.RfColors
@@ -100,11 +100,12 @@ internal fun SpectrumMap(
 ) {
     val county = state.county ?: return
     val selectedFips = county.countyFips ?: return
-    val stateFips = selectedFips.take(2)
+    val spectrum = state.spectrum ?: return
+    val stateFips = spectrum.stateFips
     val context = LocalContext.current
-    val loaded by produceState<StateMapData?>(null, stateFips, state.txDataset, state.stateCounties) {
+    val loaded by produceState<StateMapData?>(null, spectrum) {
         value = withContext(Dispatchers.IO) {
-            StateMapData(stateFips, CountyShapesRepository.load(context, stateFips), CarrierSpectrum.stateTotals(state))
+            StateMapData(stateFips, CountyShapesRepository.load(context, stateFips), CarrierSpectrum.stateTotals(spectrum))
         }
     }
     // Null means "Who has the most".
@@ -166,13 +167,13 @@ private fun countyCaption(totals: Map<NetworkOwner, SpectrumTotals>?, carrier: N
     if (totals == null) return "no data"
     if (carrier != null) {
         val mhz = totals[carrier]?.let(bands.mhz) ?: 0.0
-        return "${carrier.label} ${TxSpectrumRepository.formatMhz(mhz)} MHz"
+        return "${carrier.label} ${SpectrumFormat.mhz(mhz)} MHz"
     }
     val ranked = ranked(totals, bands)
     val (leader, mhz) = ranked.firstOrNull() ?: return "none licensed"
     val second = ranked.getOrNull(1)
-    val label = "${leader.label} ${TxSpectrumRepository.formatMhz(mhz)} MHz"
-    return if (second == null) label else "$label, then ${second.first.label} ${TxSpectrumRepository.formatMhz(second.second)}"
+    val label = "${leader.label} ${SpectrumFormat.mhz(mhz)} MHz"
+    return if (second == null) label else "$label, then ${second.first.label} ${SpectrumFormat.mhz(second.second)}"
 }
 
 private class Shading(val colors: Map<String, Color>, val minMhz: Double, val maxMhz: Double, val owners: List<NetworkOwner>)
@@ -241,13 +242,13 @@ private fun MapLegend(shading: Shading, carrier: NetworkOwner?) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             val color = mapColor(carrier)
-            LegendText(TxSpectrumRepository.formatMhz(shading.minMhz))
+            LegendText(SpectrumFormat.mhz(shading.minMhz))
             Box(
                 Modifier.width(120.dp).height(8.dp).clip(RoundedCornerShape(4.dp))
                     .background(MapBackground)
                     .background(Brush.horizontalGradient(listOf(color.copy(alpha = MIN_SHADE), color)))
             )
-            LegendText("${TxSpectrumRepository.formatMhz(shading.maxMhz)} MHz")
+            LegendText("${SpectrumFormat.mhz(shading.maxMhz)} MHz")
         }
     }
     LegendText("Gray means none. Tap a county to open it.")

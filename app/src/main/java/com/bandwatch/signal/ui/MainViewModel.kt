@@ -161,13 +161,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         fccLookupJob?.cancel()
         fccLookupJob = viewModelScope.launch {
             _fccSpectrumState.value = FccSpectrumUiState.Loading
-            val current = snapshot.value
             _fccSpectrumState.value = try {
-                FccSpectrumRepository.lookupForLocation(
-                    context = app,
-                    plmn = current.plmn,
-                    operatorName = current.operatorName
-                )
+                FccSpectrumRepository.lookupForLocation(app)
             } catch (e: Exception) {
                 FccSpectrumUiState.Error(e.message ?: "Failed to query FCC county spectrum data")
             }
@@ -178,16 +173,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val prevLoaded = _fccSpectrumState.value as? FccSpectrumUiState.Loaded
         fccLookupJob?.cancel()
         fccLookupJob = viewModelScope.launch {
-            val current = snapshot.value
             _fccSpectrumState.value = try {
-                FccSpectrumRepository.lookupForCountyEntry(
-                    context = app,
-                    entry = entry,
-                    plmn = current.plmn,
-                    operatorName = current.operatorName,
-                    gpsCounty = prevLoaded?.gpsCounty,
-                    coordinates = prevLoaded?.coordinates
-                )
+                FccSpectrumRepository.lookupForCountyEntry(app, entry, prevLoaded?.gpsCounty)
             } catch (e: Exception) {
                 FccSpectrumUiState.Error(e.message ?: "Failed to load county spectrum data")
             }

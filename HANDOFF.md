@@ -37,17 +37,17 @@
    - Hides `PCI`, `TAC`, `eNB`/`gNB`, `Cell ID`/`GCI`/`NCI`, `TA distance`, neighbor PCIs, and personal saved **Tower Labels / Notes** (e.g. `"Home Site"`).
    - Keep the bottom **`County Spectrum`**, **`CellMapper`**, **`Copy GPS`**, and generic **`Tower Note`** buttons visible in Privacy Mode.
 4. **County Spectrum Rules:**
-   - **Opens with only the current carrier** (`CountySpectrumSheet.kt`, `CarrierSpectrum.kt`): one list of bands for the network owner, lowest frequency first. Other carriers and the map sit behind the small **Compare** and **Map** buttons, both off by default. The owner wants that data within reach but found it cluttered on the main view, so keep it there.
+   - **Opens with only the current carrier** (`CountySpectrumSheet.kt`, `CarrierSpectrum.kt`): one list of bands for the network owner, lowest frequency first. Other carriers and the map sit behind the small **Compare** and **Map** buttons, both off by default. Compare lists every band with each carrier's MHz side by side. The owner wants that data within reach but found it cluttered on the main view, so keep it there.
    - **The map covers every state** (`SpectrumMap.kt`, `CountyShapes.kt`): outlines are in `app/src/main/assets/county_shapes`, built by `tools/build_county_shapes.py`. Colors come from the same rows as the county screen, so the two always agree. Connecticut's outlines are its old counties; the FCC data has both those and the newer planning regions.
-   - **Leases are only in the Texas data.** The footer says so in other states.
+   - **Every state has holdings and leases** from one builder, `tools/us_spectrum/build.py`, in one format (`StateSpectrum.kt`). A lease adds only the MHz the carrier doesn't already hold. The license holder keeps its MHz too, with a note that it leases them out.
    - **Networks outside the US** get a notice that this is a US-only feature, and no data is loaded.
-   - **700 MHz is split by LTE band** (12/17, 13, 14, 29) with `TxSpectrumRepository.splitIntoSubBands`, which also splits mmWave (n258, n260, n261, n262). Band 14 is FirstNet's nationwide license (`WQQE234`) and counts toward AT&T.
+   - **700 MHz and mmWave are split into phone bands** by frequency (`PhoneBand` in `CarrierSpectrum.kt`). Band 14 is FirstNet's nationwide license (`WQQE234`). It isn't in the license files, so `CarrierSpectrum` adds it to AT&T.
+   - **License records number the 700 MHz regions `EAG701` to `EAG706`.** Reading them as 1 to 6 loses AT&T's Band 29 in most of the country.
    - **CellMapper appears once**, as the bottom button. Do not add it back to the carrier cards.
    - **Zero hardcoded national spectrum estimates** and **never show `"X ACTIVE NOW"`** or highlight active bands in County Spectrum (CA combos cannot be read consistently).
    - **Downlink-only main band rows:** Never show upload MHz (`5×5`, `11+11`) on the main band row — display downlink MHz (`5 MHz`, `18 MHz`, `11 MHz`, or `UL only` for uplink-only blocks) and put the full DL + UL paired split inside a **tap-to-expand drill-down**.
-   - **All 3,247 U.S. counties supported:** Unified county + major-city search (`app/src/main/assets/us_county_index.tsv.gz`, 21 KB) + automatic GPS detection works nationwide across all 56 states/territories (`fcc_counties/{stateFips}.json.gz` + live `fcc-data` branch).
-   - **Texas (254 counties)** uses the bundled `app/src/main/assets/spectrum_tx.json.gz` (from `tools/tx_spectrum/`), which adds partitions, leases and a 2.5 GHz estimate. Its county outlines find the county without a network connection. The screen looks the same as in other states.
-   - **Android AAPT2 `.gz` asset gotcha (Solved in `v2.3.6`):** `aapt2` automatically decompresses `.gz` files in `assets/` and strips the `.gz` suffix inside the APK (`assets/spectrum_tx.json`, `assets/us_county_index.tsv`, `assets/fcc_counties/*.json`). Always open bundled assets via `FccSpectrumRepository.openAssetText(context, basePath)` (which tries `basePath` then `$basePath.gz` and auto-detects gzip magic bytes).
+   - **All 3,247 U.S. counties supported:** county and city search uses `us_county_index.tsv.gz`. The outlines in the app find the phone's county without a connection, and the FCC's area lookup covers spots just off the coast. Data comes from `spectrum/` on the `fcc-data` branch, then from the copy in `app/src/main/assets/spectrum`.
+   - **Android AAPT2 `.gz` asset gotcha (Solved in `v2.3.6`):** `aapt2` automatically decompresses `.gz` files in `assets/` and strips the `.gz` suffix inside the APK (`assets/us_county_index.tsv`, `assets/spectrum/*.json`). Always open bundled assets via `FccSpectrumRepository.openAssetText(context, basePath)` (which tries `basePath` then `$basePath.gz` and auto-detects gzip magic bytes).
 5. **No Shizuku (removed in `v2.5.0`):**
    - It needed a restart after every reboot and relied on Android debug text with no stable format. Do not re-add it without the user's say-so.
    - `ServiceState.getCellBandwidths()` appears only as a tiny footnote under **About BandWatch** in Settings. On a real phone it showed just the LTE anchor's width, so do not feature it or present it as total bandwidth.
@@ -61,9 +61,9 @@
 - `app/src/main/java/com/bandwatch/signal/rf/CarrierSiteClassifier.kt` — AT&T/Cricket small cell & iDAS heuristic classifier.
 - `app/src/main/java/com/bandwatch/signal/data/SimCellSelector.kt` — Picks the SIM to monitor and filters cells to it.
 - `app/src/main/java/com/bandwatch/signal/service/SignalMonitorService.kt` & `StatusBarIconRenderer.kt` — Foreground status bar icon service.
-- `app/src/main/java/com/bandwatch/signal/data/FccSpectrumRepository.kt` — FCC Census Area API + `fcc-data` / bundled gzipped county JSON reader.
-- `tools/build_fcc_county_spectrum.py` & `.github/workflows/fcc-spectrum-weekly.yml` — Weekly FCC ULS county dataset builder.
-- `app/src/main/assets/fcc_counties/*.json.gz` — Bundled real FCC ULS county spectrum holdings (56 files, 776 KB).
+- `app/src/main/java/com/bandwatch/signal/data/FccSpectrumRepository.kt` — Finds the county and loads its state's spectrum.
+- `tools/us_spectrum/` & `.github/workflows/fcc-spectrum-weekly.yml` — Weekly builder of holdings and leases. `tools/build_fcc_county_spectrum.py` downloads the FCC files for it and still builds the old `counties/` data that app versions up to 2.6.8 read.
+- `app/src/main/assets/spectrum/*.json.gz` — Bundled holdings and leases (56 files). Refresh them from `spectrum/` on the `fcc-data` branch.
 
 ## Build & Test Command
 ```bash
@@ -85,5 +85,5 @@ gradle testDebugUnitTest assembleDebug --no-daemon --console=plain
 - **Old debug key:** `app/debug.keystore` is public. Every release up to `v2.4.0` used it, so it stays only to prove key rotation and to sign debug builds. Never publish an APK signed with it alone.
 - **Debug builds:** they install beside the real app as `BandWatch Test` (`com.bandwatch.signal.debug`).
 - **GitHub Releases:** run `tools/release.sh` (see `AGENTS.md`). It starts `release-apk.yml`, which puts the unsigned APK on `release-build`, signs that APK locally, pushes it to `signed-release`, and starts `publish-release.yml`, which checks the signature and creates the GitHub Release.
-- **FCC Weekly Data:** `.github/workflows/fcc-spectrum-weekly.yml` publishes per-county FCC ULS JSON files to the `fcc-data` branch every Monday (and via manual dispatch). `tools/check_fcc_output.py` blocks publishing if counties, states or carriers are missing. Runs from any branch other than `main` publish to `fcc-data-preview` instead, so compare that with `fcc-data` before merging a change to the builder. FCC's server sometimes answers 403; re-run the job.
+- **FCC Weekly Data:** `.github/workflows/fcc-spectrum-weekly.yml` publishes per-county FCC ULS JSON files to the `fcc-data` branch every Monday (and via manual dispatch). `tools/check_fcc_output.py` and `tools/us_spectrum/check.py` block publishing if counties or carriers are missing, a carrier has more MHz than a band holds, or Harris County, Texas doesn't match its hand-checked figures. Runs from any branch other than `main` publish to `fcc-data-preview` instead, so compare that with `fcc-data` before merging a change to the builder. FCC's server sometimes answers 403; re-run the job.
 - **Phones that hide the 5G cell:** some phones leave the 5G cell out of the cell list in NSA mode but still give its signal in `SignalStrength`. The app then shows that signal with "Band hidden by phone". **Settings → Copy modem report** gives testers a summary to send back, without location or cell IDs.

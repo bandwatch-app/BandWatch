@@ -40,8 +40,23 @@ class StateShapes(val stateFips: String, val counties: List<CountyShape>) {
 object CountyShapesRepository {
     private const val UNITS_PER_DEGREE = 10_000f
 
+    @Volatile
+    private var allStates: List<StateShapes>? = null
+
     fun load(context: Context, stateFips: String): StateShapes? =
-        FccSpectrumRepository.openAssetText(context, "county_shapes/$stateFips.tsv")?.let { parse(stateFips, it) }
+        allStates?.firstOrNull { it.stateFips == stateFips }
+            ?: FccSpectrumRepository.openAssetText(context, "county_shapes/$stateFips.tsv")?.let { parse(stateFips, it) }
+
+    /** FIPS code of the county at a location, or null outside the US. Works without a connection. */
+    fun countyAt(context: Context, lon: Float, lat: Float): String? {
+        val states = allStates ?: FccSpectrumRepository.loadUsCountyIndex(context).map { it.fips.take(2) }.distinct()
+            .mapNotNull { load(context, it) }.also { allStates = it }
+        // Alaska's outlines run past -180 to keep the Aleutians in one piece.
+        return countyAt(states, lon, lat) ?: countyAt(states, lon - 360f, lat)
+    }
+
+    internal fun countyAt(states: List<StateShapes>, lon: Float, lat: Float): String? =
+        states.firstNotNullOfOrNull { it.countyAt(lon, lat)?.fips }
 
     internal fun parse(stateFips: String, text: String): StateShapes? {
         val counties = text.lineSequence().filter { it.isNotBlank() }.map { line ->

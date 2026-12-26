@@ -77,49 +77,6 @@ class TowerLookupAndFccTest {
     }
 
     @Test
-    fun parseStateDatasetJson_parsesHoldingsForEachCounty() {
-        val stateJson = """
-            {
-              "v": 1,
-              "updated": "2026-12-25",
-              "source": "FCC ULS Weekly Bulk Licenses",
-              "stateFips": "48",
-              "counties": {
-                "48201": {
-                  "n": "Harris County",
-                  "s": "TX",
-                  "c": {
-                    "att": {
-                      "sub6": 265.0,
-                      "mmw": 800.0,
-                      "bands": [
-                        {"k": "n77_CBand", "b": "n77 (3.7 GHz C-Band)", "d": "TDD", "m": 80.0, "l": "80 MHz", "mk": ["PEA006"], "cs": ["WRNE100"]}
-                      ]
-                    },
-                    "verizon": {
-                      "sub6": 277.0,
-                      "mmw": 800.0,
-                      "bands": [
-                        {"k": "B13", "b": "B13 (700 Upper C)", "d": "FDD", "m": 22.0, "l": "11+11 MHz", "mk": ["REA005"], "cs": ["WQJQ689"]},
-                        {"k": "n77_CBand", "b": "n77 (3.7 GHz C-Band)", "d": "TDD", "m": 160.0, "l": "160 MHz", "mk": ["PEA006"], "cs": ["WRNE721"]}
-                      ]
-                    }
-                  }
-                }
-              }
-            }
-        """.trimIndent()
-
-        val parsed = FccSpectrumRepository.parseStateDatasetJson(stateJson)
-        assertNotNull(parsed)
-        assertEquals("2026-12-25", parsed!!.updated)
-        val harris = parsed.counties["48201"]!!
-        assertEquals(listOf("verizon", "att"), harris.map { it.carrierKey })
-        assertEquals(277.0, harris[0].sub6Mhz, 0.01)
-        assertEquals("160 MHz", harris[0].bands[1].mhzLabel)
-    }
-
-    @Test
     fun resellersShowTheNetworkOwner() {
         assertEquals("Verizon", NetworkOwner.displayName("311-480", "Visible"))
         assertEquals("AT&T", NetworkOwner.displayName("310-410", "cricket"))
@@ -141,13 +98,5 @@ class TowerLookupAndFccTest {
         val att = CellularSnapshot(operatorName = "AT&T", phoneCarrierName = "cricket", plmn = "310-410")
         assertEquals("cricket • AT&T 310-410", att.carrierLine)
         assertEquals("AT&T 310-410", att.copy(phoneCarrierName = "AT&T").carrierLine)
-    }
-
-    @Test
-    fun detectCarrierKey_identifiesMajorUsCarriers() {
-        assertEquals("verizon", FccSpectrumRepository.detectCarrierKey("311-480", "Visible"))
-        assertEquals("att", FccSpectrumRepository.detectCarrierKey("310-410", "Cricket"))
-        assertEquals("tmobile", FccSpectrumRepository.detectCarrierKey("310-260", "T-Mobile"))
-        assertEquals("dish", FccSpectrumRepository.detectCarrierKey("313-340", "Boost"))
     }
 }

@@ -21,8 +21,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Excel crosswalk parsers
-        run: pip install --quiet openpyxl xlrd
+      - name: Install Python packages
+        run: pip install --quiet openpyxl xlrd numpy
 
       - name: Build county-by-county FCC ULS spectrum dataset
         run: python3 tools/build_fcc_county_spectrum.py /tmp/fcc-out/counties
@@ -42,6 +42,18 @@ jobs:
             python3 tools/check_fcc_output.py /tmp/fcc-out/counties
           fi
 
+      - name: Build holdings and leases for every county
+        run: python3 tools/us_spectrum/build.py tools/.fcc_work /tmp/fcc-out/spectrum
+
+      - name: Refuse to publish wrong holdings or leases
+        run: |
+          mkdir -p /tmp/previous
+          if git fetch --depth=1 origin fcc-data && git archive FETCH_HEAD spectrum 2>/dev/null | tar x -C /tmp/previous; then
+            python3 tools/us_spectrum/check.py /tmp/fcc-out/spectrum --previous /tmp/previous/spectrum
+          else
+            python3 tools/us_spectrum/check.py /tmp/fcc-out/spectrum
+          fi
+
       - name: Publish dataset to fcc-data branch
         env:
           # Runs from other branches publish a preview, so the app never reads untested data.
@@ -51,12 +63,14 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan fcc-data-tmp
           git rm -rf . >/dev/null 2>&1 || true
-          mkdir -p counties
+          mkdir -p counties spectrum
+          # App versions up to 2.6.8 read counties/. Later ones read spectrum/, which adds leases.
           cp -r /tmp/fcc-out/counties/* counties/
+          cp -r /tmp/fcc-out/spectrum/* spectrum/
           cat <<'EOF' > README.md
           # BandWatch FCC ULS County Spectrum Dataset
           Auto-generated weekly from official FCC Universal Licensing System (ULS) public bulk license databases.
           EOF
-          git add counties README.md
+          git add counties spectrum README.md
           git commit -m "Update FCC ULS county spectrum holdings ($(date -u +%Y-%m-%d))"
           git push --force origin HEAD:refs/heads/"$DATA_BRANCH"
