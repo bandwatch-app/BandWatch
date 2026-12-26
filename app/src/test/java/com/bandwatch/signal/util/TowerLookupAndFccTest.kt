@@ -1,6 +1,7 @@
 package com.bandwatch.signal.util
 
 import com.bandwatch.signal.data.FccSpectrumRepository
+import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.NetworkTech
 import com.bandwatch.signal.rf.NetworkOwner
 import org.junit.Assert.assertEquals
@@ -128,6 +129,13 @@ class TowerLookupAndFccTest {
         assertEquals("AT&T", NetworkOwner.displayName("310-410", "cricket"))
         assertEquals("T-Mobile", NetworkOwner.displayName(null, "Metro by T-Mobile"))
         assertEquals("Rogers", NetworkOwner.displayName("302-720", "Rogers"))
+    }
+
+    @Test
+    fun carrierLineShowsPhoneNameAndOwner() {
+        val att = CellularSnapshot(operatorName = "AT&T", phoneCarrierName = "cricket", plmn = "310-410")
+        assertEquals("cricket • AT&T 310-410", att.carrierLine)
+        assertEquals("AT&T 310-410", att.copy(phoneCarrierName = "AT&T").carrierLine)
     }
 
     @Test

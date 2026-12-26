@@ -4,7 +4,7 @@
 
 ## Current Release
 - **App:** BandWatch (`com.bandwatch.signal`)
-- **Version:** `v2.6.4` (`versionCode = 25`)
+- **Version:** `v2.6.5` (`versionCode = 26`)
 - **Stack:** Kotlin 2.0.21, AGP 8.6.1, Gradle 8.8, Jetpack Compose BOM `2024.10.01`, `minSdk = 29`, `compileSdk = 35`, `targetSdk = 35`.
 - **Target GitHub Repo:** `https://github.com/bandwatch-app/BandWatch`. Keep personal details, employer names and private links out of this repo.
 
@@ -16,7 +16,7 @@
    - **Mode is only `5G SA` or `5G NSA`.** Do not bring back `SA+` / `NSA+`.
    - **Driving Mode and Tower Log** (`DriveModeScreen.kt`, `TowerLogScreen.kt`, `TowerLogStore.kt`): a tap saves at once, then adds GPS if a fix less than 30 seconds old arrives. Entries label LTE and NR signal separately. The copy and Google Maps buttons stay in Privacy Mode, but the coordinates are hidden. `ScreensTest` draws the screens to `app/build/screens`.
    - **Samsung Band Combos** shows only on Samsung phones. It opens the dialer with `*#0011` and the user taps the last `#`, because Samsung lets only its own apps open that screen.
-   - **Network owner, not reseller:** `NetworkOwner.kt` turns the PLMN into Verizon, AT&T, T-Mobile or EchoStar everywhere, so Cricket shows as AT&T and Visible as Verizon. The logo, carrier name and divider take a subtle brand color. Signal values keep their own quality colors.
+   - **Phone name and network owner:** the status ribbon shows both, such as `cricket • AT&T 310-410`. `NetworkOwner.kt` gets the owner from the PLMN. SIM buttons keep the names from the phone. Other places, such as the Tower Log, show the owner. The logo, carrier name and divider take a subtle brand color. Signal values keep their own quality colors.
    - **Carrier widths** come from `ServiceState.getCellBandwidths()`, which has no band names. The first card shows them (`5xCA 10+20+10+10+15 MHz`) only when there are two or more. A single width stays a small note in Settings.
    - **Wi-Fi Calling (IWLAN)** shows in the status ribbon while the SIM is registered over Wi-Fi. Android calls this network type IWLAN.
    - **No iOS Field Test metadata block:** User explicitly rejected `RAT`, `Network Capabilities`, duplicate `PLMN`, `Bundle`, and `Bundle Version` rows—do not re-add them.
