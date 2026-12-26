@@ -4,13 +4,21 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import com.bandwatch.signal.data.CountyAreaInfo
 import com.bandwatch.signal.data.FccSpectrumUiState
 import com.bandwatch.signal.data.TowerSighting
+import com.bandwatch.signal.data.TxSpectrumRepository
 import com.bandwatch.signal.model.AppSettings
 import com.bandwatch.signal.model.BandInfo
 import com.bandwatch.signal.model.CellConnectionRole
@@ -20,6 +28,7 @@ import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.DuplexMode
 import com.bandwatch.signal.model.NetworkTech
 import com.bandwatch.signal.ui.theme.BandWatchTheme
+import com.bandwatch.signal.ui.theme.RfColors
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -187,6 +196,52 @@ class ScreensTest {
         compose.onNodeWithText("GPS saved, hidden by Privacy Mode").assertIsDisplayed()
         compose.onNodeWithText("40.000000, -100.000000").assertDoesNotExist()
         compose.onNodeWithText("Copy coordinates").assertIsDisplayed()
+    }
+
+    @Test
+    fun countySpectrumShowsOnlyTheCurrentCarrier() {
+        val file = listOf(File("src/main/assets/spectrum_tx.json.gz"), File("app/src/main/assets/spectrum_tx.json.gz"))
+            .first { it.exists() }
+        val dataset = file.inputStream().use { TxSpectrumRepository.parseGzipStream(it) }!!
+        val county = CountyAreaInfo("Travis", "TX", "Texas", "48453", "Test")
+        val state = FccSpectrumUiState.Loaded(
+            county = county,
+            coordinates = null,
+            activeCarrierKey = "att",
+            activeOperatorName = "AT&T",
+            plmn = "310-410",
+            carriers = emptyList(),
+            datasetUpdatedDate = dataset.ulsDate,
+            datasetSource = null,
+            txDataset = dataset,
+            initialTxFips = "48453",
+            gpsCounty = county
+        )
+        show("county_spectrum") { Spectrum(state, "AT&T", "310-410") }
+        compose.onNodeWithText("AT&T Spectrum").assertIsDisplayed()
+        compose.onNodeWithText("Travis County, TX").assertIsDisplayed()
+        compose.onNodeWithText("B14").assertIsDisplayed()
+        compose.onNodeWithText("Verizon").assertDoesNotExist()
+    }
+
+    @Test
+    fun countySpectrumExplainsForeignNetworks() {
+        show("county_spectrum_foreign") { Spectrum(FccSpectrumUiState.Idle, "Rogers", "302-720") }
+        compose.onNodeWithText("US-only feature").assertIsDisplayed()
+    }
+
+    @Composable
+    private fun Spectrum(state: FccSpectrumUiState, operator: String, plmn: String) {
+        Surface(color = RfColors.Background, contentColor = RfColors.TextPrimary) {
+            Column(Modifier.fillMaxSize().padding(20.dp)) {
+                CountySpectrumContent(
+                    state = state,
+                    snapshot = CellularSnapshot(operatorName = operator, plmn = plmn),
+                    onRefresh = {},
+                    onSelectCounty = {}
+                )
+            }
+        }
     }
 
     @Composable

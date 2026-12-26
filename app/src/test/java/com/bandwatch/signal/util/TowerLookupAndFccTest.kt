@@ -7,6 +7,7 @@ import com.bandwatch.signal.rf.NetworkOwner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class TowerLookupAndFccTest {
@@ -129,6 +130,15 @@ class TowerLookupAndFccTest {
         assertEquals("AT&T", NetworkOwner.displayName("310-410", "cricket"))
         assertEquals("T-Mobile", NetworkOwner.displayName(null, "Metro by T-Mobile"))
         assertEquals("Rogers", NetworkOwner.displayName("302-720", "Rogers"))
+    }
+
+    @Test
+    fun foreignNetworksAreRecognized() {
+        assertTrue(NetworkOwner.isForeign("302-720"))
+        assertTrue(NetworkOwner.isForeign("334-020"))
+        assertFalse(NetworkOwner.isForeign("310-410"))
+        assertFalse(NetworkOwner.isForeign("311-480"))
+        assertFalse(NetworkOwner.isForeign(null))
     }
 
     @Test

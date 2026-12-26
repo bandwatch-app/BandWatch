@@ -1,5 +1,6 @@
 package com.bandwatch.signal.data
 
+import com.bandwatch.signal.rf.NetworkOwner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -158,32 +159,6 @@ class TxSpectrumRepositoryTest {
     }
 
     @Test
-    fun mapOpacityAndNearTieRulesFollowSpecification() {
-        assertEquals(0f, TxSpectrumRepository.singleCarrierOpacity(0.0, 400.0), 0.0001f)
-        assertEquals(0.15f, TxSpectrumRepository.singleCarrierOpacity(0.0001, 400.0), 0.001f)
-        assertEquals(0.95f, TxSpectrumRepository.singleCarrierOpacity(400.0, 400.0), 0.0001f)
-        assertEquals(0.55f, TxSpectrumRepository.singleCarrierOpacity(200.0, 400.0), 0.0001f)
-
-        assertEquals("100 MHz", TxSpectrumRepository.formatBandwidth(100.0, 0.0, tdd = true))
-        assertEquals("10×10", TxSpectrumRepository.formatBandwidth(10.0, 10.0, tdd = false))
-        assertEquals("18 down + 12 up", TxSpectrumRepository.formatBandwidth(18.0, 12.0, tdd = false))
-        assertEquals("6 down only", TxSpectrumRepository.formatBandwidth(6.0, 0.0, tdd = false))
-        assertEquals("15 up only", TxSpectrumRepository.formatBandwidth(0.0, 15.0, tdd = false))
-    }
-
-    @Test
-    fun leaseSwitchChangesCountyLeadersAndCarrierMaxes() {
-        val maxTmOp = dataset.maxCarrierMhz("T-Mobile", TxBandGroup.ALL, TxLeaseAttribution.OPERATOR)
-        val maxTmHolder = dataset.maxCarrierMhz("T-Mobile", TxBandGroup.ALL, TxLeaseAttribution.HOLDER)
-        assertTrue(maxTmOp > maxTmHolder)
-
-        val harris = dataset.countiesByFips["48201"]!!
-        val leaderOp = harris.leaderFor(TxBandGroup.ALL, TxLeaseAttribution.OPERATOR)!!
-        assertEquals("T-Mobile", leaderOp.who)
-        assertFalse(leaderOp.isNearTie)
-    }
-
-    @Test
     fun downlinkOnlyFormatterHidesUploadMhzAndDrilldownPreservesFullSplit() {
         // AT&T 600 MHz (5x5): main row shows "5 MHz" (not "5×5"), drill-down shows full pair
         assertEquals("5 MHz", TxSpectrumRepository.formatDownlinkBandwidth(5.0, 5.0, tdd = false))
@@ -278,5 +253,40 @@ class TxSpectrumRepositoryTest {
         val tm25Lease = harris.bands["25"]!!.leases.first { it.to == "T-Mobile" }
         assertEquals(118.0, tm25.dl, 0.5)
         assertEquals(68.0, tm25Lease.dl, 0.5)
+    }
+
+    @Test
+    fun countyRowsShowOnlyOneCarrier() {
+        val harris = dataset.countiesByFips["48201"]!!
+        fun rows(owner: NetworkOwner) = CarrierSpectrum.fromTexas(harris, dataset.bands, owner)
+
+        val att = rows(NetworkOwner.ATT)
+        assertEquals(
+            listOf("B71 / n71", "B12 / B17", "B14", "B29", "B5 / n5", "B2 / B25 / n25", "B66 / n66", "B30", "n77", "n77", "n260"),
+            att.map { it.band }
+        )
+        // 20 MHz of its own AWS and 5 MHz leased from Verizon
+        val aws = att.first { it.band == "B66 / n66" }
+        assertEquals("25 MHz", aws.mhzLabel)
+        assertTrue(aws.details.contains("Includes 5 MHz leased from Verizon"))
+        assertEquals(255.5, CarrierSpectrum.totalMhz(att), 0.01)
+
+        assertEquals(186.0, rows(NetworkOwner.T_MOBILE).first { it.band == "B41 / n41" }.mhz, 0.5)
+        assertEquals("11 MHz", rows(NetworkOwner.VERIZON).first { it.band == "B13" }.mhzLabel)
+        assertTrue(rows(NetworkOwner.VERIZON).none { it.band == "B14" })
+    }
+
+    @Test
+    fun nationalRowsAreInFrequencyOrder() {
+        val file = listOf(File("src/main/assets/fcc_counties/17.json.gz"), File("app/src/main/assets/fcc_counties/17.json.gz"))
+            .first { it.exists() }
+        val json = file.inputStream().use { FccSpectrumRepository.readStreamAutoDecompress(it) }
+        val cook = FccSpectrumRepository.parseCountyDatasetJson(json, "17031", "att")!!
+        val att = CarrierSpectrum.fromNational(cook.carriers.first { it.carrierKey == "att" })
+        assertEquals("B71 / n71", att.first().band)
+        assertEquals("600 MHz", att.first().name)
+        assertEquals(5.0, att.first().mhz, 0.01)
+        assertEquals(SpectrumTier.MMWAVE, att.last().tier)
+        assertEquals(att.map { it.tier.ordinal }.sorted(), att.map { it.tier.ordinal })
     }
 }
