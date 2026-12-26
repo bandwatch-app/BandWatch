@@ -1,5 +1,6 @@
 package com.bandwatch.signal.model
 
+import com.bandwatch.signal.rf.NetworkOwner
 import java.util.Locale
 
 enum class NetworkTech(val shortLabel: String) {
@@ -228,13 +229,14 @@ data class CellularSnapshot(
     val carrierWidthsSummary: String?
         get() {
             if (carrierBandwidthsKhz.isEmpty()) return null
-            fun mhz(khz: Int): String =
-                if (khz % 1000 == 0) "${khz / 1000}" else String.format(Locale.US, "%.1f", khz / 1000.0)
             val widths = carrierBandwidthsKhz.joinToString(" + ") { mhz(it) }
             val count = carrierBandwidthsKhz.size
             if (count == 1) return "$widths MHz (1 carrier)"
             return "$widths MHz ($count carriers, ${mhz(carrierBandwidthsKhz.sum())} MHz total)"
         }
+
+    private fun mhz(khz: Int): String =
+        if (khz % 1000 == 0) "${khz / 1000}" else String.format(Locale.US, "%.1f", khz / 1000.0)
 
     val isCarrierAggregationActive: Boolean
         get() = secondaryCells.isNotEmpty() ||
@@ -243,6 +245,15 @@ data class CellularSnapshot(
             mode == ConnectionMode.NR_NSA ||
             mode == ConnectionMode.NR_NSA_PLUS ||
             mode == ConnectionMode.NR_SA_PLUS
+
+    /** Example: "5xCA" to "10+20+10+10+15 MHz". Null unless Android reports two or more carriers. */
+    val aggregatedWidths: Pair<String, String>?
+        get() = carrierBandwidthsKhz.takeIf { it.size > 1 }?.let { widths ->
+            "${widths.size}xCA" to widths.joinToString("+") { mhz(it) } + " MHz"
+        }
+
+    val networkOwner: NetworkOwner?
+        get() = NetworkOwner.forPlmn(plmn) ?: NetworkOwner.forName(operatorName)
 
     val caBadgeLabel: String?
         get() {
@@ -257,6 +268,8 @@ data class CellularSnapshot(
                     "NR-CA (${activeServingCells.size}CC)"
                 mode == ConnectionMode.NR_SA_PLUS ->
                     "NR-CA"
+                !mode.is5G && carrierBandwidthsKhz.size > 1 ->
+                    "CA (${carrierBandwidthsKhz.size}CC)"
                 hasMultiCell ->
                     "CA (${activeServingCells.size}CC)"
                 mode == ConnectionMode.LTE_ADV ->

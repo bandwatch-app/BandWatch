@@ -2,6 +2,7 @@ package com.bandwatch.signal.util
 
 import com.bandwatch.signal.data.FccSpectrumRepository
 import com.bandwatch.signal.model.NetworkTech
+import com.bandwatch.signal.rf.NetworkOwner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -119,6 +120,14 @@ class TowerLookupAndFccTest {
         assertEquals("verizon", parsed.carriers[0].carrierKey)
         assertEquals(277.0, parsed.carriers[0].sub6Mhz, 0.01)
         assertEquals("160 MHz", parsed.carriers[0].bands[1].mhzLabel)
+    }
+
+    @Test
+    fun resellersShowTheNetworkOwner() {
+        assertEquals("Verizon", NetworkOwner.displayName("311-480", "Visible"))
+        assertEquals("AT&T", NetworkOwner.displayName("310-410", "cricket"))
+        assertEquals("T-Mobile", NetworkOwner.displayName(null, "Metro by T-Mobile"))
+        assertEquals("Rogers", NetworkOwner.displayName("302-720", "Rogers"))
     }
 
     @Test

@@ -91,7 +91,12 @@ class ScreensTest {
         var samsungTaps = 0
         show("dashboard") {
             DashboardScreen(
-                snapshot = hiddenNr.copy(isWifiCalling = true),
+                snapshot = hiddenNr.copy(
+                    isWifiCalling = true,
+                    operatorName = "AT&T",
+                    plmn = "310-410",
+                    carrierBandwidthsKhz = listOf(10_000, 20_000, 10_000, 10_000, 15_000)
+                ),
                 settings = AppSettings(),
                 fccSpectrumState = FccSpectrumUiState.Idle,
                 towerNotes = emptyMap(),
@@ -119,7 +124,8 @@ class ScreensTest {
                 onCopyText = { _, _, _ -> }
             )
         }
-        compose.onNodeWithText("Example Wireless • 001-01").assertIsDisplayed()
+        compose.onNodeWithText("AT&T • 310-410").assertIsDisplayed()
+        compose.onNodeWithText("5xCA 10+20+10+10+15 MHz").assertIsDisplayed()
         compose.onNodeWithText("Wi-Fi Calling (IWLAN)").assertIsDisplayed()
         compose.onNodeWithText("Log Tower").assertIsDisplayed()
         compose.onNodeWithText("Samsung Band Combos (*#0011#)").performClick()

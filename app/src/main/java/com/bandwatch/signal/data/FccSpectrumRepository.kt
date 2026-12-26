@@ -2,6 +2,7 @@ package com.bandwatch.signal.data
 
 import android.content.Context
 import android.location.Geocoder
+import com.bandwatch.signal.rf.NetworkOwner
 import com.bandwatch.signal.util.GeoPoint
 import com.bandwatch.signal.util.TowerLookupHelper
 import kotlinx.coroutines.Dispatchers
@@ -365,32 +366,8 @@ object FccSpectrumRepository {
         return trimmed to detail
     }
 
-    internal fun detectCarrierKey(plmn: String?, operatorName: String): String? {
-        val cleanPlmn = plmn?.trim().orEmpty()
-        val op = operatorName.lowercase(Locale.US)
-
-        return when {
-            cleanPlmn == "311-480" || cleanPlmn == "310-004" || cleanPlmn == "310-012" ||
-                cleanPlmn.startsWith("311-27") || cleanPlmn.startsWith("311-28") ||
-                cleanPlmn.startsWith("311-48") || op.contains("verizon") || op.contains("visible") -> "verizon"
-
-            cleanPlmn in setOf(
-                "310-410", "313-100", "310-150", "310-170",
-                "310-280", "310-380", "310-560", "310-680",
-                "310-980", "311-180"
-            ) || op.contains("at&t") || op.contains("att") || op.contains("cricket") || op.contains("firstnet") -> "att"
-
-            cleanPlmn in setOf(
-                "310-260", "310-120", "310-200", "310-210", "310-220",
-                "310-230", "310-240", "310-250", "310-270", "310-310",
-                "310-490", "310-660", "310-800", "311-490", "312-250"
-            ) || op.contains("t-mobile") || op.contains("tmobile") || op.contains("metro") || op.contains("mint") -> "tmobile"
-
-            cleanPlmn == "313-340" || op.contains("dish") || op.contains("boost") -> "dish"
-
-            else -> null
-        }
-    }
+    internal fun detectCarrierKey(plmn: String?, operatorName: String): String? =
+        (NetworkOwner.forPlmn(plmn) ?: NetworkOwner.forName(operatorName))?.key
 
     internal data class ParsedCountyDataset(
         val updated: String?,

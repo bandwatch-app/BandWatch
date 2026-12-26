@@ -9,6 +9,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.bandwatch.signal.rf.NetworkOwner
 
 /**
  * Pure AMOLED black minimalist RF palette inspired by precision benchtop spectrum analyzers.
@@ -37,6 +38,14 @@ object RfColors {
     val Good = Color(0xFF38BDF8)
     val Fair = Color(0xFFF59E0B)
     val Poor = Color(0xFFEF4444)
+}
+
+/** The network's brand color, a little brighter so small text stays readable on black. */
+fun networkColor(owner: NetworkOwner?): Color? = when (owner) {
+    NetworkOwner.VERIZON -> Color(0xFFFF3B3B)
+    NetworkOwner.ATT -> Color(0xFF33B5EE)
+    NetworkOwner.T_MOBILE -> Color(0xFFFF3D9A)
+    else -> null
 }
 
 private val BandWatchDarkScheme = darkColorScheme(

@@ -184,4 +184,11 @@ class CellInfoParserTest {
             CellularSnapshot(carrierBandwidthsKhz = listOf(20_000, 1_400, 100_000)).carrierWidthsSummary
         )
     }
+
+    @Test
+    fun aggregatedWidthsNeedMoreThanOneCarrier() {
+        val five = CellularSnapshot(carrierBandwidthsKhz = listOf(10_000, 20_000, 10_000, 10_000, 15_000))
+        assertEquals("5xCA" to "10+20+10+10+15 MHz", five.aggregatedWidths)
+        assertNull(CellularSnapshot(carrierBandwidthsKhz = listOf(15_000)).aggregatedWidths)
+    }
 }

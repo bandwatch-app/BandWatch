@@ -4,6 +4,7 @@ import android.content.Context
 import com.bandwatch.signal.model.CellSnapshot
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.NetworkTech
+import com.bandwatch.signal.rf.NetworkOwner
 import com.bandwatch.signal.util.GeoFix
 import com.bandwatch.signal.util.TowerLookupHelper
 import java.time.Instant
@@ -189,7 +190,7 @@ class TowerLogStore(context: Context) {
                     latitude = double("lat"),
                     longitude = double("lon"),
                     accuracyMeters = double("acc"),
-                    carrier = text("carrier").orEmpty(),
+                    carrier = NetworkOwner.displayName(text("plmn"), text("carrier").orEmpty()),
                     plmn = text("plmn"),
                     network = text("network").orEmpty(),
                     enbId = long("enb"),
