@@ -169,6 +169,10 @@ class Placer:
         self.boxes = np.array([[a.x0, a.y0, a.x1, a.y1] for a in (counties[f]['area'] for f in self.fips)])
         self.cache = {}
 
+    def county(self, fips):
+        """A county named by its code, with any renamed or newer counties that stand for it."""
+        return {f: 1.0 for f in self.market.get('CNTY' + fips, ())}
+
     def outline_cover(self, aid):
         if aid not in self.cache:
             area = self.outlines.get(aid)
@@ -192,21 +196,21 @@ class Placer:
             m = FIPS_RE.match(r.get('defn') or '')
             a_id = a[1] if a else ''
             if r['du'] == 'D' and m:                       # "48137: EDWARDS, TX" -> that county
-                cov = {m.group(0): 1.0} if m.group(0) in self.counties else {}
+                cov = self.county(m.group(0))
             elif r['du'] == 'D' and r['mkt'] in self.market and a not in self.outlines:
                 cov = {f: 1.0 for f in self.market[r['mkt']]}   # whole defined market
             elif r['du'] == 'D' and r['mkt'] and not r['mkt'] in self.market and a not in self.outlines:
                 cov = {}                                    # a market the FCC layers don't have
-            elif r['du'] == 'U' and FIPS_RE.fullmatch(a_id) and a_id in self.counties and a not in self.outlines:
-                cov = {a_id: 1.0}
+            elif r['du'] == 'U' and FIPS_RE.fullmatch(a_id) and self.county(a_id) and a not in self.outlines:
+                cov = self.county(a_id)
             else:
                 cov = self.outline_cover(a) if a else None
                 if cov is None:
                     if r['du'] == 'D' and r['mkt'] in self.market:
                         cov = {f: 1.0 for f in self.market[r['mkt']]}
                         uncertain = True
-                    elif FIPS_RE.fullmatch(a_id) and a_id in self.counties:
-                        cov = {a_id: 1.0}
+                    elif FIPS_RE.fullmatch(a_id) and self.county(a_id):
+                        cov = self.county(a_id)
                     else:
                         cov = {}
                         uncertain = True

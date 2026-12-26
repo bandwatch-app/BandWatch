@@ -2,7 +2,6 @@ package com.bandwatch.signal.data
 
 import android.content.Context
 import android.location.Geocoder
-import com.bandwatch.signal.rf.NetworkOwner
 import com.bandwatch.signal.util.GeoPoint
 import com.bandwatch.signal.util.TowerLookupHelper
 import kotlinx.coroutines.Dispatchers
@@ -42,75 +41,39 @@ data class UsCountyEntry(
         get() = if (stateCode.isNotBlank()) "$name, $stateCode" else name
 }
 
-data class CountyBandHolding(
-    val bandKey: String,
-    val bandLabel: String,
-    val duplex: String,
-    val totalMhz: Double,
-    val mhzLabel: String,
-    val markets: List<String>,
-    val callsigns: List<String>,
-    val downlinkMhzLabel: String = mhzLabel,
-    val duplexDetailLabel: String? = null
-)
-
-data class CountyCarrierHoldings(
-    val carrierKey: String,
-    val carrierDisplayName: String,
-    val sub6Mhz: Double,
-    val mmWaveMhz: Double,
-    val bands: List<CountyBandHolding>
-)
-
 sealed interface FccSpectrumUiState {
     data object Idle : FccSpectrumUiState
     data object Loading : FccSpectrumUiState
     data class Loaded(
         val county: CountyAreaInfo?,
-        val coordinates: GeoPoint?,
-        val activeCarrierKey: String?,
-        val activeOperatorName: String,
-        val plmn: String?,
-        val carriers: List<CountyCarrierHoldings>,
-        val datasetUpdatedDate: String?,
-        val datasetSource: String?,
-        val statusNote: String? = null,
-        val queriedAtMs: Long = System.currentTimeMillis(),
-        val txDataset: TxSpectrumDataset? = null,
-        val initialTxFips: String? = null,
+        /** The county the phone is in. Differs from [county] after a search or a tap on the map. */
         val gpsCounty: CountyAreaInfo? = null,
-        val usCountyIndex: List<UsCountyEntry> = emptyList(),
-        /** Every county in this county's state, by FIPS code. Empty in Texas, which uses [txDataset]. */
-        val stateCounties: Map<String, List<CountyCarrierHoldings>> = emptyMap()
+        /** Null when the county is unknown. */
+        val spectrum: StateSpectrum? = null,
+        /** Why there is nothing to show. */
+        val statusNote: String? = null,
+        val usCountyIndex: List<UsCountyEntry> = emptyList()
     ) : FccSpectrumUiState
 
     data class Error(val message: String) : FccSpectrumUiState
 }
 
 /**
- * Resolves the user's exact 5-digit U.S. County FIPS via the official FCC Census Area API and
- * fetches real county-by-county FCC ULS spectrum holdings across all 56 U.S. states & territories
- * (no national estimates). For Texas counties (FIPS 48xxx), uses the bundled high-accuracy Texas
- * county spectrum dataset with partition, shared-channel `eff`, lease attribution, 2.5 GHz GSA
- * estimation, and county outlines.
+ * Finds the phone's county and loads that state's spectrum. The county comes from the outlines in the app, then
+ * from the FCC's area lookup. The spectrum comes from the `fcc-data` branch, then from the copy in the app.
  */
 object FccSpectrumRepository {
 
-
     private const val US_COUNTY_INDEX_BASE_PATH = "us_county_index.tsv"
-    private const val FCC_COUNTY_DATASET_BASE =
-        "https://raw.githubusercontent.com/bandwatch-app/BandWatch/fcc-data/counties"
+    private const val SPECTRUM_DATA_URL =
+        "https://raw.githubusercontent.com/bandwatch-app/BandWatch/fcc-data/spectrum"
 
     private const val CONNECT_TIMEOUT_MS = 7_500
     private const val READ_TIMEOUT_MS = 9_000
 
-    private val PAIRED_LABEL_REGEX = Regex("""^\s*([0-9]+(?:\.[0-9]+)?)\s*[+×x]\s*([0-9]+(?:\.[0-9]+)?)\s*MHz\s*$""", RegexOption.IGNORE_CASE)
-
-    private class StateData(val stateFips: String, val dataset: ParsedStateDataset, val fromBundle: Boolean)
-
     /** The last state read, so tapping around the map doesn't download it again. Refreshing clears it. */
     @Volatile
-    private var cachedState: StateData? = null
+    private var cachedState: StateSpectrum? = null
 
     @Volatile
     private var cachedUsCountyIndex: List<UsCountyEntry>? = null
@@ -180,286 +143,74 @@ object FccSpectrumRepository {
         return list
     }
 
-    suspend fun lookupForLocation(
-        context: Context,
-        plmn: String?,
-        operatorName: String
-    ): FccSpectrumUiState = withContext(Dispatchers.IO) {
+    suspend fun lookupForLocation(context: Context): FccSpectrumUiState = withContext(Dispatchers.IO) {
         cachedState = null
         val location = TowerLookupHelper.getBestLastKnownLocation(context)
-        val activeCarrierKey = detectCarrierKey(plmn, operatorName)
-        val txDataset = TxSpectrumRepository.load(context)
-        val usIndex = loadUsCountyIndex(context)
-
-        // 1. Resolve County & 5-digit County FIPS
-        var county: CountyAreaInfo? = null
-        var areaError: String? = null
-        if (location != null) {
-            val offlineTxCounty = txDataset?.findCountyAt(
-                lon = location.longitude.toFloat(),
-                lat = location.latitude.toFloat()
-            )
-            if (offlineTxCounty != null) {
-                county = CountyAreaInfo(
-                    countyName = offlineTxCounty.name,
-                    stateCode = "TX",
-                    stateName = "Texas",
-                    countyFips = offlineTxCounty.fips,
-                    source = "Texas County Outlines (Offline GPS)"
-                )
-            } else {
-                val fccAreaUrl = String.format(
-                    Locale.US,
-                    "https://geo.fcc.gov/api/census/area?lat=%.6f&lon=%.6f&format=json",
-                    location.latitude,
-                    location.longitude
-                )
-                val areaBody = fetchHttpGet(fccAreaUrl)
-                if (areaBody != null) {
-                    county = parseFccAreaJson(areaBody)
-                }
-                if (county == null) {
-                    county = fallbackGeocodeCounty(context, location)
-                    if (county == null) {
-                        areaError = "Could not resolve county from GPS (FCC Area API unavailable)."
-                    }
-                }
-            }
-        } else {
-            areaError = "Waiting for GPS fix — enable Location to resolve your county."
-        }
-
-        buildStateForCounty(
+        val index = loadUsCountyIndex(context)
+        val county = location?.let { findCounty(context, it, index) }
+        loadCounty(
             context = context,
-            targetCounty = county,
+            county = county,
             gpsCounty = county,
-            coordinates = location,
-            activeCarrierKey = activeCarrierKey,
-            operatorName = operatorName,
-            plmn = plmn,
-            txDataset = txDataset,
-            usIndex = usIndex,
-            initialError = areaError
+            index = index,
+            noCountyNote = if (location == null) {
+                "Waiting for GPS. Turn on Location, or search for a county."
+            } else {
+                "Couldn't tell which county you're in. Refresh, or search for a county."
+            }
         )
     }
 
     suspend fun lookupForCountyEntry(
         context: Context,
         entry: UsCountyEntry,
-        plmn: String?,
-        operatorName: String,
-        gpsCounty: CountyAreaInfo?,
-        coordinates: GeoPoint?
+        gpsCounty: CountyAreaInfo?
     ): FccSpectrumUiState.Loaded = withContext(Dispatchers.IO) {
-        val activeCarrierKey = detectCarrierKey(plmn, operatorName)
-        val txDataset = TxSpectrumRepository.load(context)
-        val usIndex = loadUsCountyIndex(context)
-        val targetCounty = CountyAreaInfo(
-            countyName = entry.name,
-            stateCode = entry.stateCode,
-            stateName = entry.stateCode,
-            countyFips = entry.fips,
-            source = "County Search"
-        )
-        buildStateForCounty(
-            context = context,
-            targetCounty = targetCounty,
-            gpsCounty = gpsCounty,
-            coordinates = coordinates,
-            activeCarrierKey = activeCarrierKey,
-            operatorName = operatorName,
-            plmn = plmn,
-            txDataset = txDataset,
-            usIndex = usIndex,
-            initialError = null
-        )
+        loadCounty(context, entry.toArea(), gpsCounty, loadUsCountyIndex(context), noCountyNote = null)
     }
 
-    private fun buildStateForCounty(
+    private fun UsCountyEntry.toArea() =
+        CountyAreaInfo(countyName = name, stateCode = stateCode, stateName = stateCode, countyFips = fips, source = "County list")
+
+    private fun findCounty(context: Context, location: GeoPoint, index: List<UsCountyEntry>): CountyAreaInfo? {
+        val offline = CountyShapesRepository.countyAt(context, location.longitude.toFloat(), location.latitude.toFloat())
+        index.firstOrNull { it.fips == offline }?.let { return it.toArea() }
+        // The outlines are simplified, so a spot on the coast can fall just outside them.
+        val url = String.format(
+            Locale.US,
+            "https://geo.fcc.gov/api/census/area?lat=%.6f&lon=%.6f&format=json",
+            location.latitude,
+            location.longitude
+        )
+        return fetchHttpGet(url)?.let { parseFccAreaJson(it) } ?: fallbackGeocodeCounty(context, location)
+    }
+
+    private fun loadCounty(
         context: Context,
-        targetCounty: CountyAreaInfo?,
+        county: CountyAreaInfo?,
         gpsCounty: CountyAreaInfo?,
-        coordinates: GeoPoint?,
-        activeCarrierKey: String?,
-        operatorName: String,
-        plmn: String?,
-        txDataset: TxSpectrumDataset?,
-        usIndex: List<UsCountyEntry>,
-        initialError: String?
+        index: List<UsCountyEntry>,
+        noCountyNote: String?
     ): FccSpectrumUiState.Loaded {
-        val fips = targetCounty?.countyFips
-        val isTexasFips = fips != null && txDataset?.countiesByFips?.containsKey(fips) == true
-        var carriers: List<CountyCarrierHoldings> = emptyList()
-        var datasetUpdated: String? = null
-        var datasetSource: String? = null
-        var statusNote: String? = initialError
-        var stateCounties: Map<String, List<CountyCarrierHoldings>> = emptyMap()
-
-        if (isTexasFips && txDataset != null) {
-            datasetUpdated = txDataset.ulsDate
-            datasetSource = txDataset.source
-            statusNote = null
-        } else if (fips != null && fips.length == 5) {
-            val stateFips = fips.substring(0, 2)
-            val stateData = loadState(context, stateFips)
-            if (stateData != null) {
-                val dataset = stateData.dataset
-                val holdings = dataset.counties[fips]
-                if (holdings != null) {
-                    stateCounties = dataset.counties
-                    carriers = holdings.sortedByDescending { it.carrierKey == activeCarrierKey }
-                    datasetUpdated = dataset.updated
-                    datasetSource = if (stateData.fromBundle) {
-                        "FCC ULS Bulk Licenses (On-Device)"
-                    } else {
-                        dataset.source ?: "FCC ULS Bulk Licenses"
-                    }
-                    if (carriers.isEmpty()) {
-                        statusNote = "No FCC ULS county license records matched FIPS $fips."
-                    }
-                } else {
-                    statusNote = "County FIPS $fips not present in the FCC ULS dataset."
-                }
-            } else {
-                statusNote = "Could not load FCC ULS county dataset for state $stateFips. Check your connection and refresh."
-            }
-        } else if (statusNote == null) {
-            statusNote = "County FIPS code unavailable — search for a county or refresh once GPS responds."
-        }
-
+        val fips = county?.countyFips?.takeIf { it.length == 5 }
+        val spectrum = fips?.let { loadState(context, it.take(2)) }?.takeIf { fips in it.counties }
         return FccSpectrumUiState.Loaded(
-            county = targetCounty,
-            coordinates = coordinates,
-            activeCarrierKey = activeCarrierKey,
-            activeOperatorName = operatorName,
-            plmn = plmn,
-            carriers = carriers,
-            datasetUpdatedDate = datasetUpdated,
-            datasetSource = datasetSource,
-            statusNote = statusNote,
-            txDataset = txDataset,
-            initialTxFips = if (isTexasFips) fips else null,
+            county = county,
             gpsCounty = gpsCounty,
-            usCountyIndex = usIndex,
-            stateCounties = stateCounties
+            spectrum = spectrum,
+            statusNote = when {
+                fips == null -> noCountyNote ?: "Couldn't tell which county this is. Search for it instead."
+                spectrum == null -> "There's no spectrum data for this county."
+                else -> null
+            },
+            usCountyIndex = index
         )
     }
 
-    private fun loadState(context: Context, stateFips: String): StateData? {
+    private fun loadState(context: Context, stateFips: String): StateSpectrum? {
         cachedState?.takeIf { it.stateFips == stateFips }?.let { return it }
-        val remote = fetchHttpGet("$FCC_COUNTY_DATASET_BASE/$stateFips.json")?.let { parseStateDatasetJson(it) }
-        val dataset = remote ?: loadBundledStateJson(context, stateFips)?.let { parseStateDatasetJson(it) } ?: return null
-        return StateData(stateFips, dataset, fromBundle = remote == null).also { cachedState = it }
-    }
-
-    private fun loadBundledStateJson(context: Context, stateFips: String): String? {
-        return openAssetText(context, "fcc_counties/$stateFips.json")
-    }
-
-    internal fun formatDownlinkAndDetail(
-        rawLabel: String,
-        duplex: String,
-        totalMhz: Double
-    ): Pair<String, String?> {
-        val trimmed = rawLabel.trim()
-        val match = PAIRED_LABEL_REGEX.matchEntire(trimmed)
-        if (match != null) {
-            val dl = match.groupValues[1]
-            val ul = match.groupValues[2]
-            val dlLabel = "$dl MHz"
-            val totalStr = TxSpectrumRepository.formatMhz(totalMhz)
-            val detail = "Paired FDD: $dl MHz DL + $ul MHz UL (${dl}×${ul}, $totalStr MHz total)"
-            return dlLabel to detail
-        }
-        val detail = when {
-            duplex.equals("TDD", ignoreCase = true) -> "TDD (shared DL/UL): $trimmed"
-            duplex.equals("FDD", ignoreCase = true) -> "FDD: $trimmed"
-            else -> null
-        }
-        return trimmed to detail
-    }
-
-    internal fun detectCarrierKey(plmn: String?, operatorName: String): String? =
-        (NetworkOwner.forPlmn(plmn) ?: NetworkOwner.forName(operatorName))?.key
-
-    internal class ParsedStateDataset(
-        val updated: String?,
-        val source: String?,
-        val counties: Map<String, List<CountyCarrierHoldings>>
-    )
-
-    private val carrierDisplayNames = linkedMapOf(
-        "verizon" to "Verizon",
-        "att" to "AT&T",
-        "tmobile" to "T-Mobile",
-        "dish" to "Dish / EchoStar"
-    )
-
-    internal fun parseStateDatasetJson(json: String): ParsedStateDataset? {
-        val root = SimpleJson.parse(json) as? Map<*, *> ?: return null
-        val rawCounties = root["counties"] as? Map<*, *> ?: return null
-        val counties = linkedMapOf<String, List<CountyCarrierHoldings>>()
-        for ((fips, county) in rawCounties) {
-            val carriers = (county as? Map<*, *>)?.get("c") as? Map<*, *> ?: continue
-            counties[fips.toString()] = parseCarriers(carriers)
-        }
-        return ParsedStateDataset(
-            updated = root["updated"]?.toString()?.takeIf { it.isNotBlank() },
-            source = root["source"]?.toString()?.takeIf { it.isNotBlank() },
-            counties = counties
-        )
-    }
-
-    private fun parseCarriers(carriersNode: Map<*, *>): List<CountyCarrierHoldings> {
-        val list = mutableListOf<CountyCarrierHoldings>()
-        for ((rawKey, rawVal) in carriersNode) {
-            val cKey = rawKey?.toString()?.lowercase(Locale.US) ?: continue
-            val cMap = rawVal as? Map<*, *> ?: continue
-            val sub6 = (cMap["sub6"] as? Number)?.toDouble() ?: 0.0
-            val mmw = (cMap["mmw"] as? Number)?.toDouble() ?: 0.0
-            val rawBands = cMap["bands"] as? List<*> ?: emptyList<Any>()
-
-            val bands = rawBands.mapNotNull { item ->
-                val bMap = item as? Map<*, *> ?: return@mapNotNull null
-                val bKey = bMap["k"]?.toString().orEmpty()
-                val bLabel = bMap["b"]?.toString().orEmpty()
-                val duplex = bMap["d"]?.toString().orEmpty()
-                val mhz = (bMap["m"] as? Number)?.toDouble() ?: 0.0
-                val mhzLabel = bMap["l"]?.toString().orEmpty()
-                val markets = (bMap["mk"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
-                val callsigns = (bMap["cs"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
-                if (bLabel.isEmpty() || mhz <= 0.0) return@mapNotNull null
-                val (dlLabel, detailLabel) = formatDownlinkAndDetail(mhzLabel, duplex, mhz)
-                CountyBandHolding(
-                    bandKey = bKey,
-                    bandLabel = bLabel,
-                    duplex = duplex,
-                    totalMhz = mhz,
-                    mhzLabel = mhzLabel,
-                    markets = markets,
-                    callsigns = callsigns,
-                    downlinkMhzLabel = dlLabel,
-                    duplexDetailLabel = detailLabel
-                )
-            }
-
-            if (bands.isNotEmpty()) {
-                list.add(
-                    CountyCarrierHoldings(
-                        carrierKey = cKey,
-                        carrierDisplayName = carrierDisplayNames[cKey] ?: cKey.replaceFirstChar { it.uppercase() },
-                        sub6Mhz = sub6,
-                        mmWaveMhz = mmw,
-                        bands = bands
-                    )
-                )
-            }
-        }
-
-        val canonicalOrder = carrierDisplayNames.keys.toList()
-        return list.sortedBy { holdings ->
-            canonicalOrder.indexOf(holdings.carrierKey).let { if (it >= 0) it else canonicalOrder.size }
-        }
+        val online = fetchHttpGet("$SPECTRUM_DATA_URL/$stateFips.json")?.let { StateSpectrum.parse(stateFips, it) }
+        return (online ?: StateSpectrum.loadBundled(context, stateFips))?.also { cachedState = it }
     }
 
     internal fun parseFccAreaJson(json: String): CountyAreaInfo? {

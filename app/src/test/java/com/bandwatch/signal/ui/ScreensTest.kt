@@ -26,8 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.bandwatch.signal.data.CountyAreaInfo
 import com.bandwatch.signal.data.FccSpectrumRepository
 import com.bandwatch.signal.data.FccSpectrumUiState
+import com.bandwatch.signal.data.StateSpectrum
 import com.bandwatch.signal.data.TowerSighting
-import com.bandwatch.signal.data.TxSpectrumRepository
 import com.bandwatch.signal.data.UsCountyEntry
 import com.bandwatch.signal.model.AppSettings
 import com.bandwatch.signal.model.BandInfo
@@ -217,37 +217,17 @@ class ScreensTest {
 
     private val countyIndex = assetStream("us_county_index.tsv.gz").use { FccSpectrumRepository.parseUsCountyIndexStream(it) }
 
-    private val texas by lazy {
-        val dataset = assetStream("spectrum_tx.json.gz").use { TxSpectrumRepository.parseGzipStream(it) }!!
-        val county = CountyAreaInfo("Travis", "TX", "Texas", "48453", "Test")
-        FccSpectrumUiState.Loaded(
-            county = county,
-            coordinates = null,
-            activeCarrierKey = "att",
-            activeOperatorName = "AT&T",
-            plmn = "310-410",
-            carriers = emptyList(),
-            datasetUpdatedDate = dataset.ulsDate,
-            datasetSource = null,
-            txDataset = dataset,
-            initialTxFips = "48453",
-            gpsCounty = county,
-            usCountyIndex = countyIndex
-        )
-    }
+    private fun loaded(fips: String, county: CountyAreaInfo) = FccSpectrumUiState.Loaded(
+        county = county,
+        gpsCounty = county,
+        spectrum = assetStream("spectrum/$fips.json.gz").use {
+            StateSpectrum.parse(fips, FccSpectrumRepository.readStreamAutoDecompress(it))
+        },
+        usCountyIndex = countyIndex
+    )
 
-    private val illinois by lazy {
-        val json = assetStream("fcc_counties/17.json.gz").use { FccSpectrumRepository.readStreamAutoDecompress(it) }
-        val counties = FccSpectrumRepository.parseStateDatasetJson(json)!!.counties
-        val county = CountyAreaInfo("Cook County", "IL", "Illinois", "17031", "Test")
-        texas.copy(
-            county = county,
-            carriers = counties["17031"]!!,
-            initialTxFips = null,
-            gpsCounty = county,
-            stateCounties = counties
-        )
-    }
+    private val texas by lazy { loaded("48", CountyAreaInfo("Travis", "TX", "Texas", "48453", "Test")) }
+    private val illinois by lazy { loaded("17", CountyAreaInfo("Cook County", "IL", "Illinois", "17031", "Test")) }
 
     @Test
     fun countySpectrumShowsOnlyTheCurrentCarrier() {
@@ -264,10 +244,9 @@ class ScreensTest {
     fun countySpectrumComparesCarriersOnRequest() {
         show("county_compare") { Spectrum(texas, "AT&T", "310-410") }
         compose.onNodeWithText("Compare").performClick()
-        compose.onNodeWithText("T-Mobile").assertIsDisplayed()
-        compose.onNodeWithText("B13").assertDoesNotExist()
-        compose.onNodeWithText("Verizon").performClick()
-        compose.onNodeWithText("B13").assertExists()
+        listOf("AT&T", "Verizon", "T-Mobile", "EchoStar", "B13", "B41 / n41").forEach {
+            compose.onNodeWithText(it).assertExists()
+        }
         save("county_compare")
         compose.onNodeWithText("Compare").performClick()
         compose.onNodeWithText("Verizon").assertDoesNotExist()

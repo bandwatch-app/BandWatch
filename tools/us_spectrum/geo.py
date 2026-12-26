@@ -101,4 +101,11 @@ def load_markets(work, counties):
     for old, new in RENAMED.items():
         for prefix in ('D', 'C', 'CNTY'):
             markets[prefix + old].add(new)
+    # The FCC still licenses by Connecticut's old counties. Each newer planning region gets the licenses of
+    # the old county that most of it lies in.
+    old_counties = [f for f in counties if f.startswith('090')]
+    for region in [f for f in counties if f.startswith('091')]:
+        old = max(old_counties, key=lambda f: int(counties[f]['area'].contains(points[region]).sum()))
+        for prefix in ('D', 'C', 'CNTY'):
+            markets[prefix + old].add(region)
     return markets

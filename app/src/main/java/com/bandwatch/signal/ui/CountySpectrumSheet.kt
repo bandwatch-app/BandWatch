@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,10 +54,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bandwatch.signal.data.CarrierSpectrum
 import com.bandwatch.signal.data.FccSpectrumUiState
+import com.bandwatch.signal.data.PhoneBand
+import com.bandwatch.signal.data.SpectrumFormat
 import com.bandwatch.signal.data.SpectrumRow
 import com.bandwatch.signal.data.SpectrumTier
-import com.bandwatch.signal.data.TxSpectrumDataset
-import com.bandwatch.signal.data.TxSpectrumRepository
+import com.bandwatch.signal.data.StateSpectrum
 import com.bandwatch.signal.data.UsCountyEntry
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.rf.NetworkOwner
@@ -169,7 +173,7 @@ internal fun CountySpectrumContent(
 
         is FccSpectrumUiState.Loaded -> {
             if (searching) {
-                CountySearch(state.usCountyIndex, state.txDataset) {
+                CountySearch(state.usCountyIndex) {
                     searching = false
                     onSelectCounty(it)
                 }
@@ -192,7 +196,11 @@ private fun SpectrumDetails(
     owner: NetworkOwner,
     onSelectCounty: (UsCountyEntry) -> Unit
 ) {
-    val rows = remember(state, owner) { CarrierSpectrum.rows(state, owner) }
+    val spectrum = state.spectrum
+    val fips = state.county?.countyFips
+    val rows = remember(spectrum, fips, owner) {
+        if (spectrum == null || fips == null) emptyList() else CarrierSpectrum.rows(spectrum, fips, owner)
+    }
     if (rows.isEmpty()) {
         Text(
             text = state.statusNote ?: "No ${owner.label} licenses found in this county.",
@@ -202,7 +210,7 @@ private fun SpectrumDetails(
         )
     } else {
         Text(
-            text = "${TxSpectrumRepository.formatMhz(CarrierSpectrum.totalMhz(rows))} MHz",
+            text = "${SpectrumFormat.mhz(CarrierSpectrum.totals(rows).sub6)} MHz",
             fontSize = 34.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
@@ -210,7 +218,7 @@ private fun SpectrumDetails(
             modifier = Modifier.padding(top = 16.dp)
         )
         Text(
-            text = "for downloads" + if (rows.any { it.tier == SpectrumTier.MMWAVE }) ", plus mmWave" else "",
+            text = "for downloads" + if (rows.any { it.band.tier == SpectrumTier.MMWAVE }) ", plus mmWave" else "",
             fontSize = 12.sp,
             color = RfColors.TextMuted
         )
@@ -219,19 +227,19 @@ private fun SpectrumDetails(
     // Other carriers and the map stay behind these buttons, so the screen opens uncluttered.
     var comparing by rememberSaveable { mutableStateOf(false) }
     var mapping by rememberSaveable { mutableStateOf(false) }
-    val hasData = state.initialTxFips != null || state.stateCounties.isNotEmpty()
-    if (hasData) {
+    if (spectrum != null && fips != null) {
         Row(modifier = Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SpectrumChip("Compare", selected = comparing) { comparing = !comparing }
             SpectrumChip("Map", selected = mapping) { mapping = !mapping }
         }
-        if (comparing) CarrierComparison(state, owner)
+        if (comparing) CarrierComparison(spectrum, fips, owner)
         if (mapping) SpectrumMap(state, owner, onSelectCounty)
     }
 
     if (rows.isEmpty()) return
-    SpectrumTier.entries.forEach { tier ->
-        val tierRows = rows.filter { it.tier == tier }
+    // The comparison already lists every band.
+    if (!comparing) SpectrumTier.entries.forEach { tier ->
+        val tierRows = rows.filter { it.band.tier == tier }
         if (tierRows.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 4.dp),
@@ -239,7 +247,7 @@ private fun SpectrumDetails(
             ) {
                 Text(tier.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = RfColors.TextMuted)
                 Text(
-                    text = "${TxSpectrumRepository.formatMhz(tierRows.sumOf { it.mhz })} MHz",
+                    text = "${SpectrumFormat.mhz(tierRows.sumOf { it.dl })} MHz",
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
                     color = RfColors.TextMuted
@@ -253,11 +261,9 @@ private fun SpectrumDetails(
     }
 
     Text(
-        text = "What ${owner.label} is licensed for" +
-            // Lease records are only in the Texas data.
-            (if (state.initialTxFips != null) " or leases here" else " here. Leases aren't included") +
-            ". Towers may use less. Tap a band for details." +
-            state.datasetUpdatedDate?.let { " FCC data from $it." }.orEmpty(),
+        text = "What carriers are licensed for or lease here. Towers may use less." +
+            (if (comparing) "" else " Tap a band for details.") +
+            spectrum?.let { " FCC data from ${it.updated}." }.orEmpty(),
         fontSize = 11.sp,
         lineHeight = 15.sp,
         color = RfColors.TextMuted,
@@ -276,10 +282,8 @@ private fun SpectrumBandRow(row: SpectrumRow) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(row.band, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                if (row.name.isNotEmpty()) {
-                    Text(row.name, fontSize = 12.sp, color = RfColors.TextSecondary)
-                }
+                Text(row.band.label, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                Text(row.name, fontSize = 12.sp, color = RfColors.TextSecondary)
             }
             Text(
                 text = row.mhzLabel,
@@ -319,87 +323,93 @@ internal fun SpectrumChip(label: String, selected: Boolean, onClick: () -> Unit)
     )
 }
 
-/** One line for each carrier, most spectrum first. A tap lists that carrier's bands. */
+/** Every band in the county, with each carrier's download MHz side by side. */
 @Composable
-private fun CarrierComparison(state: FccSpectrumUiState.Loaded, current: NetworkOwner) {
-    val carriers = remember(state) {
-        NetworkOwner.entries.map { it to CarrierSpectrum.rows(state, it) }
-            .sortedByDescending { (_, rows) -> CarrierSpectrum.totalMhz(rows) }
+private fun CarrierComparison(spectrum: StateSpectrum, fips: String, current: NetworkOwner) {
+    // The phone's carrier comes first.
+    val carriers = remember(current) { listOf(current) + NetworkOwner.entries.filter { it != current } }
+    val rows = remember(spectrum, fips, carriers) {
+        carriers.map { carrier -> CarrierSpectrum.rows(spectrum, fips, carrier).associateBy { it.band } }
     }
-    var expanded by rememberSaveable { mutableStateOf<NetworkOwner?>(null) }
+    val totals = remember(rows) { rows.map { CarrierSpectrum.totals(it.values.toList()) } }
 
-    Column(modifier = Modifier.padding(top = 8.dp)) {
-        ComparisonLine(listOf("Total", "Low", "Mid", "mmWave"), RfColors.TextMuted, FontWeight.Normal) {
-            Text("Download MHz", fontSize = 11.sp, color = RfColors.TextMuted)
-        }
-        carriers.forEach { (carrier, rows) ->
-            val totals = CarrierSpectrum.totals(rows)
-            HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
+    Column(modifier = Modifier.padding(top = 12.dp)) {
+        ComparisonLine("Download MHz", "", carriers.map { it.label }, colors = carriers.map { networkColor(it) ?: RfColors.LegacyPurple })
+        ComparisonLine("Total", "without mmWave", totals.map { SpectrumFormat.mhz(it.sub6) }, bold = true)
+        SpectrumTier.entries.forEach { tier ->
+            val bands = PhoneBand.entries.filter { band -> band.tier == tier && rows.any { band in it } }
+            if (bands.isEmpty()) return@forEach
+            Spacer(Modifier.height(14.dp))
             ComparisonLine(
-                values = listOf(totals.sub6, totals.low, totals.mid, totals.mmWave).map(TxSpectrumRepository::formatMhz),
-                color = RfColors.TextPrimary,
-                weight = if (carrier == current) FontWeight.Bold else FontWeight.Normal,
-                modifier = Modifier.clickable(
-                    onClickLabel = if (expanded == carrier) "Hide bands" else "Show bands"
-                ) { expanded = carrier.takeIf { it != expanded } }
-            ) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(networkColor(carrier) ?: RfColors.LegacyPurple))
-                Text(
-                    text = carrier.label,
-                    fontSize = 14.sp,
-                    fontWeight = if (carrier == current) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 1
-                )
-            }
-            if (expanded == carrier) {
-                Column(modifier = Modifier.padding(start = 16.dp)) {
-                    if (rows.isEmpty()) {
-                        Text(
-                            text = "No licenses found in this county.",
-                            fontSize = 12.sp,
-                            color = RfColors.TextSecondary,
-                            modifier = Modifier.padding(bottom = 12.dp)
-                        )
+                title = tier.label,
+                subtitle = "",
+                values = totals.map {
+                    when (tier) {
+                        SpectrumTier.LOW -> it.low
+                        SpectrumTier.MID -> it.mid
+                        SpectrumTier.MMWAVE -> it.mmWave
                     }
-                    rows.forEach { SpectrumBandRow(it) }
-                }
+                }.map(SpectrumFormat::mhz),
+                bold = true
+            )
+            bands.forEach { band ->
+                ComparisonLine(
+                    title = band.label,
+                    subtitle = band.description,
+                    values = rows.map { carrier ->
+                        carrier[band]?.let { if (it.dl > 0.001) SpectrumFormat.mhz(it.dl) else "UL" } ?: "–"
+                    }
+                )
             }
         }
         Text(
-            text = "Total leaves out mmWave. Tap a carrier for its bands.",
+            text = "Includes spectrum each carrier leases." +
+                if (rows.any { carrier -> carrier.values.any { it.dl <= 0.001 } }) " UL means upload only." else "",
             fontSize = 11.sp,
             color = RfColors.TextMuted,
-            modifier = Modifier.padding(top = 4.dp)
+            modifier = Modifier.padding(top = 8.dp)
         )
     }
 }
 
 @Composable
 private fun ComparisonLine(
+    title: String,
+    subtitle: String,
     values: List<String>,
-    color: Color,
-    weight: FontWeight,
-    modifier: Modifier = Modifier,
-    name: @Composable () -> Unit
+    bold: Boolean = false,
+    /** Given only for the heading. */
+    colors: List<Color>? = null
 ) {
-    Row(modifier = modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            modifier = Modifier.weight(1.7f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) { name() }
-        values.forEach { value ->
+    val weight = if (bold || colors != null) FontWeight.Bold else FontWeight.Normal
+    Row(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1.75f)) {
+            Text(
+                text = title,
+                fontSize = if (colors != null) 11.sp else 13.sp,
+                fontWeight = if (colors != null) FontWeight.Normal else FontWeight.Bold,
+                color = if (colors != null) RfColors.TextMuted else RfColors.TextPrimary,
+                maxLines = 1
+            )
+            if (subtitle.isNotEmpty()) Text(subtitle, fontSize = 11.sp, color = RfColors.TextMuted, maxLines = 1)
+        }
+        values.forEachIndexed { index, value ->
             Text(
                 text = value,
-                fontSize = if (color == RfColors.TextMuted) 11.sp else 13.sp,
+                fontSize = if (colors != null) 11.sp else 13.sp,
                 fontWeight = weight,
-                color = color,
+                color = colors?.get(index) ?: if (value == "–") RfColors.TextMuted else RfColors.TextPrimary,
                 textAlign = TextAlign.End,
                 maxLines = 1,
+                softWrap = false,
                 modifier = Modifier.weight(1f)
             )
         }
     }
+    HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
 }
 
 @Composable
@@ -417,11 +427,10 @@ private fun SpectrumNotice(title: String, message: String) {
 @Composable
 private fun CountySearch(
     usCountyIndex: List<UsCountyEntry>,
-    txDataset: TxSpectrumDataset?,
     onSelectCounty: (UsCountyEntry) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val matches = remember(query, usCountyIndex, txDataset) { searchUsCounties(query, usCountyIndex, txDataset) }
+    val matches = remember(query, usCountyIndex) { searchUsCounties(query, usCountyIndex) }
 
     OutlinedTextField(
         value = query,
@@ -514,20 +523,12 @@ private val MAJOR_CITY_TO_FIPS: List<Pair<String, String>> = listOf(
 internal fun searchUsCounties(
     query: String,
     usCountyIndex: List<UsCountyEntry>,
-    txDataset: TxSpectrumDataset?,
     limit: Int = 8
 ): List<CountySearchMatch> {
     val q = query.trim().lowercase(Locale.US)
     if (q.isEmpty()) return emptyList()
 
-    val sourceList = if (usCountyIndex.isNotEmpty()) {
-        usCountyIndex
-    } else {
-        txDataset?.counties?.map {
-            UsCountyEntry(fips = it.fips, name = "${it.name} County", stateCode = "TX")
-        }.orEmpty()
-    }
-    val byFips = sourceList.associateBy { it.fips }
+    val byFips = usCountyIndex.associateBy { it.fips }
 
     val cityMatches = linkedMapOf<String, String>()
     if (q.length >= 2) {
@@ -541,7 +542,7 @@ internal fun searchUsCounties(
         }
     }
 
-    val directMatches = sourceList.filter { entry ->
+    val directMatches = usCountyIndex.filter { entry ->
         val full = "${entry.name}, ${entry.stateCode}".lowercase(Locale.US)
         entry.name.lowercase(Locale.US).contains(q) ||
             full.contains(q) ||
