@@ -102,6 +102,7 @@ import com.bandwatch.signal.util.ModemReport
 @Composable
 fun DashboardScreen(
     snapshot: CellularSnapshot,
+    marketVendor: String?,
     settings: AppSettings,
     fccSpectrumState: FccSpectrumUiState,
     towerNotes: Map<String, TowerNote>,
@@ -250,6 +251,15 @@ fun DashboardScreen(
             // Sleek single-line Mode + AT&T Site + CA Ribbon
             item {
                 StatusModeRibbon(snapshot = snapshot)
+                if (marketVendor != null) {
+                    Text(
+                        text = "Market vendor: $marketVendor",
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = RfColors.TextSecondary,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
                 snapshot.dataSession.warning?.let {
                     Text(
                         text = it,
@@ -1587,6 +1597,12 @@ private fun SettingsBottomSheet(
                             fontSize = 11.sp,
                             color = RfColors.TextMuted,
                             lineHeight = 15.sp
+                        )
+                        Text(
+                            text = "Market vendor is who makes most of the radios in your area, from market maps and field reports. It's approximate, and isn't read from your tower.",
+                            fontSize = 10.sp,
+                            color = RfColors.TextMuted,
+                            lineHeight = 13.sp
                         )
                         if (carrierWidthsSummary != null) {
                             Text(

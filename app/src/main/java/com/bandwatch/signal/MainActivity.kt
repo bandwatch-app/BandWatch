@@ -20,8 +20,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.bandwatch.signal.service.SignalMonitorService
 import com.bandwatch.signal.ui.DashboardScreen
 import com.bandwatch.signal.ui.DriveModeScreen
@@ -90,6 +92,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // Starts again when the location permission is granted.
+                LaunchedEffect(snapshot.hasRequiredPermissions) {
+                    if (snapshot.hasRequiredPermissions) {
+                        repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.followLocation() }
+                    }
+                }
+
                 val traffic by viewModel.trafficProgress.collectAsStateWithLifecycle()
                 val towerLog by viewModel.towerLog.collectAsStateWithLifecycle()
                 var showDriveMode by rememberSaveable { mutableStateOf(false) }
@@ -118,8 +127,10 @@ class MainActivity : ComponentActivity() {
                     return@BandWatchTheme
                 }
                 if (showTowerLog) {
+                    val vendors by viewModel.towerLogVendors.collectAsStateWithLifecycle()
                     TowerLogScreen(
                         sightings = towerLog,
+                        marketVendors = vendors,
                         privacyMode = settings.privacyMode,
                         showTowerIds = settings.showsTowerIds,
                         onSaveCsv = { saveCsvLauncher.launch(MainViewModel.TOWER_LOG_FILE_NAME) },
@@ -134,8 +145,10 @@ class MainActivity : ComponentActivity() {
                     return@BandWatchTheme
                 }
 
+                val marketVendor by viewModel.marketVendor.collectAsStateWithLifecycle()
                 DashboardScreen(
                     snapshot = snapshot,
+                    marketVendor = marketVendor,
                     settings = settings,
                     fccSpectrumState = fccSpectrumState,
                     towerNotes = towerNotes,

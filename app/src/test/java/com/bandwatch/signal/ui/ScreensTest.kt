@@ -125,6 +125,7 @@ class ScreensTest {
     ) {
         DashboardScreen(
             snapshot = snapshot,
+            marketVendor = "Nokia → Ericsson",
             settings = settings,
             fccSpectrumState = FccSpectrumUiState.Idle,
             towerNotes = emptyMap(),
@@ -241,6 +242,7 @@ class ScreensTest {
         compose.onNodeWithText("cricket • AT&T 310-410").assertIsDisplayed()
         compose.onNodeWithText("5xCA 10+20+10+10+15 MHz").assertIsDisplayed()
         compose.onNodeWithText("Wi-Fi Calling (IWLAN)").assertIsDisplayed()
+        compose.onNodeWithText("Market vendor: Nokia → Ericsson").assertIsDisplayed()
         compose.onNodeWithText("Log Tower").assertIsDisplayed()
         compose.onNodeWithText("Band Combos *#0011#").performClick()
         assertEquals(1, samsungTaps)
@@ -284,6 +286,7 @@ class ScreensTest {
         show("tower_log") { TowerLog(privacyMode = false, copied) }
         compose.onNodeWithText("New radio on top").assertIsDisplayed()
         compose.onNodeWithText("Save CSV").assertIsDisplayed()
+        compose.onNodeWithText("Market vendor: Samsung").assertIsDisplayed()
         compose.onNodeWithText("LTE -101 dBm").assertIsDisplayed()
         compose.onNodeWithText("NR -109 dBm").assertIsDisplayed()
         compose.onNodeWithText("Copy coordinates").performClick()
@@ -409,6 +412,7 @@ class ScreensTest {
     private fun TowerLog(privacyMode: Boolean, copied: MutableList<String>) {
         TowerLogScreen(
             sightings = listOf(sighting),
+            marketVendors = mapOf(sighting.id to "Samsung"),
             privacyMode = privacyMode,
             showTowerIds = !privacyMode,
             onSaveCsv = {},
