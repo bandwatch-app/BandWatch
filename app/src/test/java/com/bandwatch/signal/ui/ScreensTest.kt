@@ -29,6 +29,7 @@ import com.bandwatch.signal.data.FccSpectrumRepository
 import com.bandwatch.signal.data.FccSpectrumUiState
 import com.bandwatch.signal.data.StateSpectrum
 import com.bandwatch.signal.data.TowerSighting
+import com.bandwatch.signal.data.TrafficProgress
 import com.bandwatch.signal.data.UsCountyEntry
 import com.bandwatch.signal.model.AppSettings
 import com.bandwatch.signal.model.BandInfo
@@ -39,6 +40,7 @@ import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.DuplexMode
 import com.bandwatch.signal.model.NetworkTech
 import com.bandwatch.signal.model.SimSlotInfo
+import com.bandwatch.signal.rf.DataSession
 import com.bandwatch.signal.ui.theme.BandWatchTheme
 import com.bandwatch.signal.ui.theme.RfColors
 import java.io.File
@@ -112,13 +114,21 @@ class ScreensTest {
     }
 
     @Composable
-    private fun Dashboard(snapshot: CellularSnapshot, settings: AppSettings = AppSettings(), onSamsung: () -> Unit = {}) {
+    private fun Dashboard(
+        snapshot: CellularSnapshot,
+        settings: AppSettings = AppSettings(),
+        traffic: TrafficProgress? = null,
+        onToggleTraffic: () -> Unit = {},
+        onSamsung: () -> Unit = {}
+    ) {
         DashboardScreen(
             snapshot = snapshot,
             settings = settings,
             fccSpectrumState = FccSpectrumUiState.Idle,
             towerNotes = emptyMap(),
             towerLogCount = 3,
+            traffic = traffic,
+            onToggleTraffic = onToggleTraffic,
             onLogTower = {},
             onOpenDriveMode = {},
             onOpenTowerLog = {},
@@ -180,6 +190,21 @@ class ScreensTest {
     }
 
     @Test
+    fun dashboardShowsAMissingDataSessionAndTraffic() {
+        var stops = 0
+        show("dashboard_no_data") {
+            Dashboard(
+                snapshot = cricket.copy(dataSession = DataSession.INACTIVE),
+                traffic = TrafficProgress(48, 1210),
+                onToggleTraffic = { stops++ }
+            )
+        }
+        compose.onNodeWithText("Signal, but no data session").assertIsDisplayed()
+        compose.onNodeWithText("Stop · 48 MB · 1210 Mbps").performClick()
+        assertEquals(1, stops)
+    }
+
+    @Test
     fun dashboardShowsCarrierBesideMode() {
         var samsungTaps = 0
         show("dashboard") { Dashboard(cricket.copy(isWifiCalling = true)) { samsungTaps++ } }
@@ -187,7 +212,7 @@ class ScreensTest {
         compose.onNodeWithText("5xCA 10+20+10+10+15 MHz").assertIsDisplayed()
         compose.onNodeWithText("Wi-Fi Calling (IWLAN)").assertIsDisplayed()
         compose.onNodeWithText("Log Tower").assertIsDisplayed()
-        compose.onNodeWithText("Samsung Band Combos (*#0011#)").performClick()
+        compose.onNodeWithText("Band Combos *#0011#").performClick()
         assertEquals(1, samsungTaps)
     }
 

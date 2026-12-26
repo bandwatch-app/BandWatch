@@ -15,7 +15,9 @@
    - **Carrier and PLMN** sit at the right end of the status ribbon, not under the app name.
    - **Mode is only `5G SA` or `5G NSA`.** Do not bring back `SA+` / `NSA+`.
    - **Driving Mode and Tower Log** (`DriveModeScreen.kt`, `TowerLogScreen.kt`, `TowerLogStore.kt`): a tap saves at once, then adds GPS if a fix less than 30 seconds old arrives. Entries label LTE and NR signal separately. The copy and Google Maps buttons stay in Privacy Mode, but the coordinates are hidden. `ScreensTest` draws the screens to `app/build/screens`.
-   - **Samsung Band Combos** shows only on Samsung phones. It opens the dialer with `*#0011` and the user taps the last `#`, because Samsung lets only its own apps open that screen.
+   - **Wake 5G** (`TrafficBurst.kt`) downloads up to 100 MB or 10 seconds from Cloudflare's speed test, always over mobile data, because networks often add mid-band only under load. The button shows progress and stops it.
+   - **Data session warning** (`DataSession.kt`): a red line under the mode when there's signal but no working mobile data for 4 seconds. It stays quiet on Wi-Fi and for the SIM that doesn't have data.
+   - **Band Combos** (`*#0011#`) shows only on Samsung phones. It opens the dialer with `*#0011` and the user taps the last `#`, because Samsung lets only its own apps open that screen.
    - **Phone name and network owner:** the status ribbon shows both, such as `cricket • AT&T 310-410`. `NetworkOwner.kt` gets the owner from the PLMN. SIM buttons keep the names from the phone. Other places, such as the Tower Log, show the owner. The logo, carrier name and divider take a subtle brand color. Signal values keep their own quality colors.
    - **Notification frequency** is in GHz (`2.355 GHz`), except below 1 GHz.
    - **Carrier widths** come from `ServiceState.getCellBandwidths()`, which has no band names. The first card shows them (`5xCA 10+20+10+10+15 MHz`) only when there are two or more. A single width stays a small note in Settings.

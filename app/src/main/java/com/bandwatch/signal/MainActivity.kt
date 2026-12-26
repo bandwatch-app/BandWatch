@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val traffic by viewModel.trafficProgress.collectAsStateWithLifecycle()
                 val towerLog by viewModel.towerLog.collectAsStateWithLifecycle()
                 var showDriveMode by rememberSaveable { mutableStateOf(false) }
                 var showTowerLog by rememberSaveable { mutableStateOf(false) }
@@ -137,6 +138,8 @@ class MainActivity : ComponentActivity() {
                     fccSpectrumState = fccSpectrumState,
                     towerNotes = towerNotes,
                     towerLogCount = towerLog.size,
+                    traffic = traffic,
+                    onToggleTraffic = { viewModel.toggleTraffic() },
                     onLogTower = {
                         viewModel.logTower()
                         Toast.makeText(this, "Saved to Tower Log", Toast.LENGTH_SHORT).show()

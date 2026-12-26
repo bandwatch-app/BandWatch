@@ -15,6 +15,8 @@ import com.bandwatch.signal.data.TowerLogStore
 import com.bandwatch.signal.data.TowerNote
 import com.bandwatch.signal.data.TowerSighting
 import com.bandwatch.signal.data.TowerSiteIdentity
+import com.bandwatch.signal.data.TrafficBurst
+import com.bandwatch.signal.data.TrafficProgress
 import com.bandwatch.signal.data.UsCountyEntry
 import com.bandwatch.signal.model.AppSettings
 import com.bandwatch.signal.model.CellularSnapshot
@@ -51,6 +53,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _fccSpectrumState = MutableStateFlow<FccSpectrumUiState>(FccSpectrumUiState.Idle)
     val fccSpectrumState: StateFlow<FccSpectrumUiState> = _fccSpectrumState.asStateFlow()
     private var fccLookupJob: Job? = null
+
+    private val trafficBurst = TrafficBurst(application)
+    val trafficProgress: StateFlow<TrafficProgress?> = trafficBurst.progress
+    private var trafficJob: Job? = null
+
+    /** Starts the download that can bring up mid-band 5G, or stops the one that is running. */
+    fun toggleTraffic() {
+        if (trafficJob?.isActive == true) {
+            trafficBurst.stop()
+        } else {
+            trafficJob = viewModelScope.launch { toast(trafficBurst.run()) }
+        }
+    }
+
+    override fun onCleared() = trafficBurst.stop()
 
     fun refreshNow() {
         repository.refreshNow()
