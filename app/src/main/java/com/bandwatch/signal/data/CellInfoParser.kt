@@ -18,6 +18,7 @@ import com.bandwatch.signal.model.CellConnectionRole
 import com.bandwatch.signal.model.CellSnapshot
 import com.bandwatch.signal.model.NetworkTech
 import com.bandwatch.signal.model.NrSignal
+import com.bandwatch.signal.rf.NetworkOwner
 import com.bandwatch.signal.rf.RfBandLookup
 
 object CellInfoParser {
@@ -63,7 +64,6 @@ object CellInfoParser {
         val freqMhz = band?.frequencyMhz ?: nrarfcn?.let { RfBandLookup.nrArfcnToFrequencyMhz(it) }
 
         val nci = id?.nci?.validLong()?.takeIf { it in 1 until MAX_NCI }
-        val gnbId24 = nci?.let { it ushr 12 }
 
         val ssRsrp = sig?.ssRsrp?.validDbm()
         val csiRsrp = sig?.csiRsrp?.validDbm()
@@ -73,6 +73,7 @@ object CellInfoParser {
         val csiSinr = sig?.csiSinr?.validDb()
 
         val plmn = buildPlmn(id?.mccString, id?.mncString)
+        val gnbId = nci?.let { gnbIdOf(it, plmn) }
 
         return CellSnapshot(
             tech = NetworkTech.NR,
@@ -85,7 +86,7 @@ object CellInfoParser {
             bandwidthKhz = null,
             pci = id?.pci?.validInt()?.takeIf { it <= MAX_NR_PCI },
             cellId = nci,
-            gnbId24 = gnbId24,
+            gnbId = gnbId,
             tac = id?.tac?.validInt(),
             plmn = plmn,
             rsrpDbm = ssRsrp ?: csiRsrp,
@@ -185,6 +186,10 @@ object CellInfoParser {
         info.isRegistered -> CellConnectionRole.PRIMARY_SERVING
         else -> CellConnectionRole.NEIGHBOR
     }
+
+    /** The top bits of a 36-bit NR cell ID name the tower. Verizon uses 22 of them, and T-Mobile and DISH use 24. */
+    internal fun gnbIdOf(nci: Long, plmn: String?): Long =
+        nci ushr (if (NetworkOwner.forPlmn(plmn) == NetworkOwner.VERIZON) 14 else 12)
 
     private fun buildPlmn(mcc: String?, mnc: String?): String? {
         if (mcc.isNullOrBlank() || mnc.isNullOrBlank()) return null

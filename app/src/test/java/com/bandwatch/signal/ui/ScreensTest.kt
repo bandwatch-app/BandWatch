@@ -143,6 +143,7 @@ class ScreensTest {
             onChangeRefreshInterval = {},
             onToggleKeepScreenOn = {},
             onTogglePrivacyMode = {},
+            onToggleTowerIdsInPrivacyMode = {},
             onSaveTowerNote = { _, _, _ -> },
             onDeleteTowerNote = {},
             onLoadFccSpectrum = {},
@@ -179,6 +180,7 @@ class ScreensTest {
                 settings = AppSettings(privacyMode = true)
             )
         }
+        compose.onNodeWithText("eNB", substring = true).assertDoesNotExist()
         // The carrier shares the mode's line, and the details toggle shares each band's last line.
         assertEquals(bounds("5G NSA").single().center.y, bounds("cricket • AT&T 310-410").single().center.y, 6f)
         val toggles = bounds("RSRQ/SINR")
@@ -187,6 +189,15 @@ class ScreensTest {
         assertEquals(2, lines.size)
         toggles.zip(lines).forEach { (toggle, line) -> assertEquals(line.center.y, toggle.center.y, 8f) }
         compose.onNodeWithText("Log Tower").assertIsDisplayed()
+    }
+
+    @Test
+    fun dashboardCanKeepTowerIdsInPrivacyMode() {
+        show("dashboard_tower_id") {
+            Dashboard(cricket, settings = AppSettings(privacyMode = true, towerIdsInPrivacyMode = true))
+        }
+        assertEquals(1, bounds("eNB 100000/8").size)
+        compose.onNodeWithText("TAC", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -220,6 +231,7 @@ class ScreensTest {
         DriveModeScreen(
             snapshot = snapshot,
             privacyMode = false,
+            showTowerIds = true,
             hasGps = true,
             logCount = 3,
             onLog = {
@@ -379,6 +391,7 @@ class ScreensTest {
         TowerLogScreen(
             sightings = listOf(sighting),
             privacyMode = privacyMode,
+            showTowerIds = !privacyMode,
             onSaveCsv = {},
             onShareCsv = {},
             onSetNote = { _, _ -> },

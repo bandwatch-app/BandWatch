@@ -52,6 +52,7 @@ private val LOG_TIME_FORMAT = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.
 internal fun TowerLogScreen(
     sightings: List<TowerSighting>,
     privacyMode: Boolean,
+    showTowerIds: Boolean,
     onSaveCsv: () -> Unit,
     onShareCsv: () -> Unit,
     onSetNote: (Long, String) -> Unit,
@@ -128,6 +129,7 @@ internal fun TowerLogScreen(
                 SightingRow(
                     sighting = sighting,
                     privacyMode = privacyMode,
+                    showTowerIds = showTowerIds,
                     onCopyText = onCopyText,
                     onOpenMap = onOpenMap,
                     onEditNote = { editing = sighting },
@@ -203,6 +205,7 @@ private fun ConfirmDelete(title: String, onConfirm: () -> Unit, onDismiss: () ->
 private fun SightingRow(
     sighting: TowerSighting,
     privacyMode: Boolean,
+    showTowerIds: Boolean,
     onCopyText: (label: String, value: String, toast: String) -> Unit,
     onOpenMap: (String) -> Unit,
     onEditNote: () -> Unit,
@@ -237,7 +240,7 @@ private fun SightingRow(
             text = listOfNotNull(
                 sighting.network,
                 sighting.carrier,
-                sighting.siteLabel.takeIf { !privacyMode }
+                if (privacyMode) sighting.towerIdLabel.takeIf { showTowerIds } else sighting.siteLabel
             ).joinToString(" • "),
             fontSize = 12.sp,
             color = RfColors.TextSecondary

@@ -136,7 +136,7 @@ data class CellSnapshot(
     val cellId: Long? = null,
     val enbId: Int? = null,
     val sectorId: Int? = null,
-    val gnbId24: Long? = null,
+    val gnbId: Long? = null,
     val tac: Int? = null,
     val plmn: String? = null,
     val rsrpDbm: Int? = null,
@@ -229,6 +229,12 @@ data class CellularSnapshot(
         get() = buildList {
             primaryCell?.let { add(it) }
             addAll(secondaryCells)
+        }
+
+    /** Example: "eNB 100000", or "gNB 2100123" on 5G SA. Null when the phone reports no tower ID. */
+    val towerIdLabel: String?
+        get() = activeServingCells.firstNotNullOfOrNull { cell ->
+            cell.enbId?.let { "eNB $it" } ?: cell.gnbId?.let { "gNB $it" }
         }
 
     /** Example: "20 + 20 + 100 MHz (3 carriers, 140 MHz total)". Null when Android reports nothing. */
@@ -330,5 +336,10 @@ data class AppSettings(
     val statusBarIconMode: StatusBarIconMode = StatusBarIconMode.BAND_DBM,
     val refreshIntervalSeconds: Int = 2,
     val keepScreenOn: Boolean = false,
-    val privacyMode: Boolean = false
-)
+    val privacyMode: Boolean = false,
+    /** Keeps the eNB or gNB on screen while Privacy Mode hides everything else. */
+    val towerIdsInPrivacyMode: Boolean = false
+) {
+    val showsTowerIds: Boolean
+        get() = !privacyMode || towerIdsInPrivacyMode
+}

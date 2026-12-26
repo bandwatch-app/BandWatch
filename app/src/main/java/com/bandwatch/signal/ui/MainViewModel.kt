@@ -106,6 +106,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         settingsStore.setPrivacyMode(enabled)
     }
 
+    fun setTowerIdsInPrivacyMode(enabled: Boolean) {
+        settingsStore.setTowerIdsInPrivacyMode(enabled)
+    }
+
     fun saveTowerNote(identity: TowerSiteIdentity, name: String, note: String) {
         towerNoteStore.saveNote(identity, name, note)
     }

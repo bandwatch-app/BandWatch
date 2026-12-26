@@ -60,6 +60,7 @@ private data class DriveRow(val label: String, val band: String, val value: Stri
 internal fun DriveModeScreen(
     snapshot: CellularSnapshot,
     privacyMode: Boolean,
+    showTowerIds: Boolean,
     hasGps: Boolean,
     logCount: Int,
     onLog: () -> TowerSighting,
@@ -95,21 +96,21 @@ internal fun DriveModeScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        DriveHeader(snapshot, privacyMode, onExit)
+        DriveHeader(snapshot, showTowerIds, onExit)
         if (landscape) {
             Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 DriveReadout(snapshot, Modifier.weight(1.6f).fillMaxHeight())
-                DriveLogButton(justLogged, privacyMode, hasGps, logCount, log, Modifier.weight(1f).fillMaxHeight())
+                DriveLogButton(justLogged, privacyMode, showTowerIds, hasGps, logCount, log, Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             DriveReadout(snapshot, Modifier.weight(1f).fillMaxWidth())
-            DriveLogButton(justLogged, privacyMode, hasGps, logCount, log, Modifier.fillMaxWidth().height(190.dp))
+            DriveLogButton(justLogged, privacyMode, showTowerIds, hasGps, logCount, log, Modifier.fillMaxWidth().height(190.dp))
         }
     }
 }
 
 @Composable
-private fun DriveHeader(snapshot: CellularSnapshot, privacyMode: Boolean, onExit: () -> Unit) {
+private fun DriveHeader(snapshot: CellularSnapshot, showTowerIds: Boolean, onExit: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -121,9 +122,7 @@ private fun DriveHeader(snapshot: CellularSnapshot, privacyMode: Boolean, onExit
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            val site = snapshot.activeServingCells.firstNotNullOfOrNull { cell ->
-                cell.enbId?.let { "eNB $it" } ?: cell.gnbId24?.let { "gNB $it" }
-            }.takeIf { !privacyMode }
+            val site = snapshot.towerIdLabel.takeIf { showTowerIds }
             Text(
                 text = listOfNotNull(snapshot.operatorName, site).joinToString(" • "),
                 fontSize = 20.dp.asSp(),
@@ -223,6 +222,7 @@ private fun DriveNumber(text: String, size: Dp, color: Color) {
 private fun DriveLogButton(
     justLogged: TowerSighting?,
     privacyMode: Boolean,
+    showTowerIds: Boolean,
     hasGps: Boolean,
     logCount: Int,
     onLog: () -> Unit,
@@ -248,7 +248,7 @@ private fun DriveLogButton(
             Text(
                 text = when {
                     justLogged != null ->
-                        listOfNotNull(justLogged.bands, justLogged.siteLabel.takeIf { !privacyMode })
+                        listOfNotNull(justLogged.bands, if (privacyMode) justLogged.towerIdLabel.takeIf { showTowerIds } else justLogged.siteLabel)
                             .joinToString(" • ")
                     hasGps -> "GPS ready • $logCount saved"
                     else -> "Finding GPS • $logCount saved"
