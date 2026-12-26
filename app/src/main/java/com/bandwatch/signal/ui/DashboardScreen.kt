@@ -97,6 +97,7 @@ import com.bandwatch.signal.model.SimSlotInfo
 import com.bandwatch.signal.model.StatusBarIconMode
 import com.bandwatch.signal.rf.NetworkOwner
 import com.bandwatch.signal.rf.RfBandLookup
+import com.bandwatch.signal.shizuku.SamsungMenu
 import com.bandwatch.signal.shizuku.ShizukuStatus
 import com.bandwatch.signal.ui.theme.RfColors
 import com.bandwatch.signal.ui.theme.networkColor
@@ -117,7 +118,7 @@ fun DashboardScreen(
     onOpenDriveMode: () -> Unit,
     onOpenTowerLog: () -> Unit,
     onOpenMiniWindow: (() -> Unit)?,
-    onOpenSamsungNetworkInfo: (() -> Unit)?,
+    onOpenSamsungMenu: ((SamsungMenu) -> Unit)?,
     onRequestPermissions: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onRefreshNow: () -> Unit,
@@ -362,7 +363,8 @@ fun DashboardScreen(
                         onOpenDriveMode = onOpenDriveMode,
                         onOpenTowerLog = onOpenTowerLog,
                         onOpenMiniWindow = onOpenMiniWindow,
-                        onOpenSamsungNetworkInfo = onOpenSamsungNetworkInfo,
+                        onOpenSamsungMenu = onOpenSamsungMenu,
+                        showBandSelection = settings.shizukuEnabled,
                         activeTowerLabel = if (settings.privacyMode) null else activeTowerNote?.name,
                         onOpenCountySpectrum = {
                             showFccSpectrumSheet = true
@@ -1801,7 +1803,8 @@ private fun RfLookupToolsRow(
     onOpenDriveMode: () -> Unit,
     onOpenTowerLog: () -> Unit,
     onOpenMiniWindow: (() -> Unit)?,
-    onOpenSamsungNetworkInfo: (() -> Unit)?,
+    onOpenSamsungMenu: ((SamsungMenu) -> Unit)?,
+    showBandSelection: Boolean,
     activeTowerLabel: String?,
     onOpenCountySpectrum: () -> Unit,
     onOpenCellMapper: () -> Unit,
@@ -1961,8 +1964,33 @@ private fun RfLookupToolsRow(
                 onClick = onToggleTraffic,
                 modifier = Modifier.weight(1f)
             )
-            if (onOpenSamsungNetworkInfo != null) {
-                TextToolButton("Band Combos *#0011#", RfColors.TextPrimary, onOpenSamsungNetworkInfo, Modifier.weight(1f))
+            if (onOpenSamsungMenu != null && !showBandSelection) {
+                TextToolButton(
+                    text = "Band Combos *#0011#",
+                    color = RfColors.TextPrimary,
+                    onClick = { onOpenSamsungMenu(SamsungMenu.NETWORK_INFO) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        if (onOpenSamsungMenu != null && showBandSelection) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                TextToolButton(
+                    text = "Band Combos *#0011#",
+                    color = RfColors.TextPrimary,
+                    onClick = { onOpenSamsungMenu(SamsungMenu.NETWORK_INFO) },
+                    modifier = Modifier.weight(1f)
+                )
+                TextToolButton(
+                    text = "Band Select *#2263#",
+                    color = RfColors.TextPrimary,
+                    onClick = { onOpenSamsungMenu(SamsungMenu.BAND_SELECTION) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 

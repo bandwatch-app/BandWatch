@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.bandwatch.signal.service.SignalMonitorService
+import com.bandwatch.signal.shizuku.SamsungMenuLauncher
 import com.bandwatch.signal.shizuku.ShizukuRadioReader
 import com.bandwatch.signal.ui.DashboardScreen
 import com.bandwatch.signal.ui.DriveModeScreen
@@ -82,6 +83,8 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
+
+        SamsungMenuLauncher.restoreLeftoverAssistant(this)
 
         inPictureInPicture = isInPictureInPictureMode
         addOnPictureInPictureModeChangedListener { inPictureInPicture = it.isInPictureInPictureMode }
@@ -173,8 +176,10 @@ class MainActivity : ComponentActivity() {
                         viewModel.logTower()
                         Toast.makeText(this, "Saved to Tower Log", Toast.LENGTH_SHORT).show()
                     },
-                    onOpenSamsungNetworkInfo = if (TowerLookupHelper.hasSamsungNetworkInfo) {
-                        { TowerLookupHelper.openSamsungNetworkInfoDialer(this) }
+                    onOpenSamsungMenu = if (TowerLookupHelper.hasSamsungMenus) {
+                        { menu ->
+                            viewModel.openSamsungMenu(menu) { TowerLookupHelper.openSamsungMenuDialer(this, menu) }
+                        }
                     } else {
                         null
                     },

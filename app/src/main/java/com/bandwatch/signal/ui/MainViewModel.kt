@@ -23,6 +23,7 @@ import com.bandwatch.signal.model.AppSettings
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.StatusBarIconMode
 import com.bandwatch.signal.service.SignalMonitorService
+import com.bandwatch.signal.shizuku.SamsungMenu
 import com.bandwatch.signal.shizuku.ShizukuStatus
 import com.bandwatch.signal.util.GeoFix
 import com.bandwatch.signal.util.GeoPoint
@@ -160,6 +161,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setShizukuEnabled(enabled: Boolean) {
         settingsStore.setShizukuEnabled(enabled)
         if (enabled) repository.shizuku.requestPermission()
+    }
+
+    /** [onNeedsDialer] runs when Shizuku can't open the screen. */
+    fun openSamsungMenu(menu: SamsungMenu, onNeedsDialer: () -> Unit) {
+        viewModelScope.launch {
+            if (!repository.shizuku.openMenu(menu)) onNeedsDialer()
+        }
     }
 
     fun requestShizukuPermission() = repository.shizuku.requestPermission()

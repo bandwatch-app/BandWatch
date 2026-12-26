@@ -12,8 +12,8 @@ android {
         applicationId = "com.bandwatch.signal"
         minSdk = 29
         targetSdk = 35
-        versionCode = 39
-        versionName = "2.6.18"
+        versionCode = 40
+        versionName = "2.6.19"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -90,6 +90,8 @@ dependencies {
     // Optional: lets Pixels share the details that only a phone's own apps can read.
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
+    // Lets the app call SearchManager.launchAssist, Samsung's only unblocked path to those menus.
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
 
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
