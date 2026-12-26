@@ -62,10 +62,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -89,11 +91,13 @@ import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.NetworkTech
 import com.bandwatch.signal.model.NrSignal
+import com.bandwatch.signal.model.RadioChannel
 import com.bandwatch.signal.model.SignalQuality
 import com.bandwatch.signal.model.SimSlotInfo
 import com.bandwatch.signal.model.StatusBarIconMode
 import com.bandwatch.signal.rf.NetworkOwner
 import com.bandwatch.signal.rf.RfBandLookup
+import com.bandwatch.signal.shizuku.ShizukuStatus
 import com.bandwatch.signal.ui.theme.RfColors
 import com.bandwatch.signal.ui.theme.networkColor
 import com.bandwatch.signal.util.ModemReport
@@ -125,6 +129,10 @@ fun DashboardScreen(
     onToggleKeepScreenOn: (Boolean) -> Unit,
     onTogglePrivacyMode: (Boolean) -> Unit,
     onToggleTowerIdsInPrivacyMode: (Boolean) -> Unit,
+    shizukuStatus: ShizukuStatus?,
+    onShowRecentCarriers: (Boolean) -> Unit,
+    onToggleShizuku: (Boolean) -> Unit,
+    onAllowShizuku: () -> Unit,
     onSaveTowerNote: (TowerSiteIdentity, String, String) -> Unit,
     onDeleteTowerNote: (String) -> Unit,
     onLoadFccSpectrum: () -> Unit,
@@ -323,6 +331,13 @@ fun DashboardScreen(
                 }
             }
 
+            if (snapshot.channels.isNotEmpty() || snapshot.bearers.isNotEmpty()) {
+                item(key = "active_carriers") {
+                    ActiveCarriersSection(snapshot, settings.showRecentCarriers, onShowRecentCarriers)
+                    HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
+                }
+            }
+
             // Minimalist Neighbor Cells Footer
             if (snapshot.hasRequiredPermissions) {
                 item {
@@ -346,7 +361,7 @@ fun DashboardScreen(
                         onLogTower = onLogTower,
                         onOpenDriveMode = onOpenDriveMode,
                         onOpenTowerLog = onOpenTowerLog,
-                    onOpenMiniWindow = onOpenMiniWindow,
+                        onOpenMiniWindow = onOpenMiniWindow,
                         onOpenSamsungNetworkInfo = onOpenSamsungNetworkInfo,
                         activeTowerLabel = if (settings.privacyMode) null else activeTowerNote?.name,
                         onOpenCountySpectrum = {
@@ -383,7 +398,11 @@ fun DashboardScreen(
             onChangeRefreshInterval = onChangeRefreshInterval,
             onToggleKeepScreenOn = onToggleKeepScreenOn,
             onTogglePrivacyMode = onTogglePrivacyMode,
-            onToggleTowerIdsInPrivacyMode = onToggleTowerIdsInPrivacyMode
+            onToggleTowerIdsInPrivacyMode = onToggleTowerIdsInPrivacyMode,
+            shizukuStatus = shizukuStatus,
+            onToggleShizuku = onToggleShizuku,
+            onAllowShizuku = onAllowShizuku,
+            onGetShizuku = { onOpenExternalUrl("https://shizuku.rikka.app/guide/setup/") }
         )
     }
 
@@ -643,7 +662,7 @@ private fun MinimalCarrierSection(
 
         val lines = listOfNotNull(
             rfPairs,
-            snapshot.aggregatedWidths?.takeIf { isFirstSection }?.let { listOf(it) },
+            snapshot.aggregatedWidths?.takeIf { isFirstSection && !snapshot.hasEvery4gWidth }?.let { listOf(it) },
             towerPairs
         ).filter { it.isNotEmpty() }
         lines.dropLast(1).forEach { InlineTelemetryLine(pairs = it) }
@@ -887,6 +906,138 @@ private fun InlineTelemetryLine(pairs: List<Pair<String, String>>) {
         overflow = TextOverflow.Ellipsis,
         lineHeight = 17.sp
     )
+}
+
+/** Every carrier with its own width, plus QCI, as far as the phone reports them through Shizuku. */
+@Composable
+private fun ActiveCarriersSection(
+    snapshot: CellularSnapshot,
+    showRecent: Boolean,
+    onShowRecent: (Boolean) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            CarrierText("Active carriers", RfColors.TextMuted)
+            if (snapshot.hasEveryWidth) {
+                // Samsungs can list the 4G carriers and leave out an active 5G one.
+                val misses5g = snapshot.mode.is5G && snapshot.channels.none { it.tech == NetworkTech.NR }
+                val sum = formatMhz(snapshot.channels.sumOf { it.widthKhz ?: 0 })
+                CarrierText(if (misses5g) "$sum on 4G" else "$sum total", RfColors.TextPrimary, FontWeight.Bold)
+            }
+        }
+        snapshot.channels.forEach { CarrierRow(it) }
+        snapshot.qciLabel?.let { CarrierText(it, RfColors.TextPrimary) }
+        if (snapshot.recentChannels.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { onShowRecent(!showRecent) }
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                CarrierText("Recent on this cell (${snapshot.recentChannels.size})", RfColors.TextMuted)
+                CarrierText(if (showRecent) "Hide" else "Show", RfColors.TextSecondary)
+            }
+            if (showRecent) {
+                snapshot.recentChannels.forEach { CarrierRow(it, Modifier.alpha(0.5f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarrierRow(channel: RadioChannel, modifier: Modifier = Modifier) {
+    val band = channel.band
+    Row(modifier = modifier.fillMaxWidth()) {
+        CarrierText(
+            text = band?.label ?: channel.tech.shortLabel,
+            color = techAccentColor(channel.tech),
+            weight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
+        )
+        CarrierText(
+            text = channel.widthKhz?.let(::formatMhz) ?: "--",
+            color = RfColors.TextPrimary,
+            modifier = Modifier.weight(1f)
+        )
+        CarrierText(
+            text = band?.frequencyMhz?.let(RfBandLookup::formatFrequencyGhz).orEmpty(),
+            color = RfColors.TextSecondary,
+            modifier = Modifier.weight(1.2f)
+        )
+    }
+}
+
+private fun formatMhz(khz: Int): String = "${(khz / 1000.0).toString().removeSuffix(".0")} MHz"
+
+@Composable
+private fun CarrierText(
+    text: String,
+    color: Color,
+    weight: FontWeight = FontWeight.Normal,
+    modifier: Modifier = Modifier
+) {
+    Text(
+        text = text,
+        modifier = modifier,
+        fontSize = 12.sp,
+        fontWeight = weight,
+        fontFamily = FontFamily.Monospace,
+        color = color,
+        maxLines = 1
+    )
+}
+
+@Composable
+internal fun ShizukuSetting(
+    enabled: Boolean,
+    status: ShizukuStatus,
+    onToggle: (Boolean) -> Unit,
+    onAllow: () -> Unit,
+    onGetShizuku: () -> Unit
+) {
+    Column {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Read more through Shizuku",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = RfColors.TextPrimary
+                )
+                Text(
+                    text = "Names each band in use, with its width and QCI if the phone reports them. Needs the free Shizuku app.",
+                    fontSize = 12.sp,
+                    color = RfColors.TextSecondary
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Switch(
+                checked = enabled,
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color(0xFF031A12),
+                    checkedTrackColor = RfColors.SaEmerald
+                )
+            )
+        }
+        if (enabled && status != ShizukuStatus.OFF) {
+            Text(
+                text = status.label,
+                fontSize = 12.sp,
+                color = if (status == ShizukuStatus.CONNECTED) RfColors.SaBright else RfColors.LteAmber,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            when (status) {
+                ShizukuStatus.NOT_RUNNING -> TextToolButton("Set up Shizuku", RfColors.TextPrimary, onGetShizuku, Modifier)
+                ShizukuStatus.NEEDS_PERMISSION -> TextToolButton("Allow BandWatch", RfColors.TextPrimary, onAllow, Modifier)
+                else -> Unit
+            }
+        }
+    }
 }
 
 @Composable
@@ -1348,7 +1499,11 @@ private fun SettingsBottomSheet(
     onChangeRefreshInterval: (Int) -> Unit,
     onToggleKeepScreenOn: (Boolean) -> Unit,
     onTogglePrivacyMode: (Boolean) -> Unit,
-    onToggleTowerIdsInPrivacyMode: (Boolean) -> Unit
+    onToggleTowerIdsInPrivacyMode: (Boolean) -> Unit,
+    shizukuStatus: ShizukuStatus?,
+    onToggleShizuku: (Boolean) -> Unit,
+    onAllowShizuku: () -> Unit,
+    onGetShizuku: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -1429,6 +1584,10 @@ private fun SettingsBottomSheet(
                         )
                     )
                 }
+            }
+
+            shizukuStatus?.let {
+                ShizukuSetting(settings.shizukuEnabled, it, onToggleShizuku, onAllowShizuku, onGetShizuku)
             }
 
             // Status bar notification

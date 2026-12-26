@@ -50,6 +50,17 @@ object ModemReport {
         add("Carrier widths (kHz): ${snapshot.carrierBandwidthsKhz.joinToString().ifEmpty { "none" }}")
         snapshot.primaryCell?.let { add("Primary: ${describe(it)}") }
         snapshot.secondaryCells.forEach { add("Secondary: ${describe(it)}") }
+        if (snapshot.channels.isNotEmpty() || snapshot.bearers.isNotEmpty()) {
+            snapshot.channels.forEach {
+                add(
+                    "Shizuku carrier: ${it.tech.shortLabel} band ${it.bandNumber.orDash()}, " +
+                        "channel ${it.channelNumber.orDash()}, width ${it.widthKhz.orDash()} kHz"
+                )
+            }
+            add("Shizuku QCI: ${snapshot.qciLabel ?: "none"}")
+        }
+        snapshot.radioDataNotes.forEach { add("Shizuku data: $it") }
+        snapshot.radioDetailsError?.let { add("Shizuku error: $it") }
         add("Neighbors: ${snapshot.neighborCells.size}")
     }.joinToString("\n")
 

@@ -55,8 +55,13 @@
    - **Downlink-only main band rows:** Never show upload MHz (`5×5`, `11+11`) on the main band row — display downlink MHz (`5 MHz`, `18 MHz`, `11 MHz`, or `UL only` for uplink-only blocks) and put the full DL + UL paired split inside a **tap-to-expand drill-down**.
    - **All 3,247 U.S. counties supported:** county and city search uses `us_county_index.tsv.gz`. The outlines in the app find the phone's county without a connection, and the FCC's area lookup covers spots just off the coast. Data comes from `spectrum/` on the `fcc-data` branch, then from the copy in `app/src/main/assets/spectrum`.
    - **Android AAPT2 `.gz` asset gotcha (Solved in `v2.3.6`):** `aapt2` automatically decompresses `.gz` files in `assets/` and strips the `.gz` suffix inside the APK (`assets/us_county_index.tsv`, `assets/spectrum/*.json`). Always open bundled assets via `FccSpectrumRepository.openAssetText(context, basePath)` (which tries `basePath` then `$basePath.gz` and auto-detects gzip magic bytes).
-5. **No Shizuku (removed in `v2.5.0`):**
-   - It needed a restart after every reboot and relied on Android debug text with no stable format. Do not re-add it without the user's say-so.
+5. **Shizuku is optional and only for Pixels and Samsungs (`shizuku/`, back in `v2.6.18` at the owner's request):**
+   - Off by default. It adds each 4G and 5G carrier with its width, the 5G band that NSA phones hide, and QCI. Everything else must keep working without it.
+   - Samsungs may report the 4G bands without widths, or a 5G carrier with no details. Show `--` for those, and a total only when every carrier has a width. If 5G is on but not listed, the total says it covers 4G only.
+   - `ShizukuRadioService` runs as the shell user and uses Android's own `TelephonyCallback`s. Do not go back to parsing `dumpsys` text, which had no stable format and mixed up SIMs (removed in `v2.5.0`).
+   - Samsungs stop listing the extra 4G carriers once 5G connects. `RecentCarriers` keeps them, dimmed, for 10 minutes on the same main cell, and never adds them to the total.
+   - `ShizukuRadioReader` reads off the main thread for one SIM, gives up on a connection after 10 seconds, and retries.
+   - Shizuku must be started again after each reboot. That is a Shizuku limit without root.
    - `ServiceState.getCellBandwidths()` appears only as a tiny footnote under **About BandWatch** in Settings. On a real phone it showed just the LTE anchor's width, so do not feature it or present it as total bandwidth.
 6. **Dual-SIM cells:** `TelephonyManager.getAllCellInfo()` can return every SIM's cells. Use the per-SIM callbacks, and pass any `allCellInfo` result through `SimCellSelector.cellsForSim()`.
 

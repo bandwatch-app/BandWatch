@@ -30,11 +30,14 @@ import androidx.core.content.ContextCompat
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.NrSignal
+import com.bandwatch.signal.model.RecentCarriers
 import com.bandwatch.signal.model.SimSlotInfo
 import com.bandwatch.signal.model.withConnectionWidth
+import com.bandwatch.signal.model.withRadioDetails
 import com.bandwatch.signal.rf.DataSession
 import com.bandwatch.signal.rf.NetworkModeResolver
 import com.bandwatch.signal.rf.NetworkOwner
+import com.bandwatch.signal.shizuku.ShizukuRadioReader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -133,6 +136,9 @@ class CellularMonitorRepository(
     private var defaultDataSubReceiver: BroadcastReceiver? = null
     private var globalListenersRegistered = false
 
+    val shizuku = ShizukuRadioReader(context)
+    private val recentCarriers = RecentCarriers()
+
     private val _snapshot = MutableStateFlow(CellularSnapshot())
     val snapshot: StateFlow<CellularSnapshot> = _snapshot.asStateFlow()
 
@@ -228,6 +234,7 @@ class CellularMonitorRepository(
         pollingJob = null
         settingsObserverJob?.cancel()
         settingsObserverJob = null
+        shizuku.stop()
         unregisterPerSimCallbacks()
         unregisterGlobalSimSwitchListeners()
         mobileNetworkCallback?.let { runCatching { connectivityManager.unregisterNetworkCallback(it) } }
@@ -288,6 +295,11 @@ class CellularMonitorRepository(
                 if (settings.refreshIntervalSeconds != lastInterval && activeClients.get() > 0) {
                     lastInterval = settings.refreshIntervalSeconds
                     startPollingLoop()
+                }
+                if (settings.shizukuEnabled && ShizukuRadioReader.isSupported) {
+                    shizuku.start(subId = { activeSubId }, onChange = ::emitSnapshot)
+                } else {
+                    shizuku.stop()
                 }
             }
         }
@@ -788,7 +800,8 @@ class CellularMonitorRepository(
             hiddenNrSignal = resolution.hiddenNrSignal,
             siteTypeBadge = siteClass?.badge,
             siteTypeDetail = siteClass?.detail
-        )
+        ).withRadioDetails(shizuku.detailsFor(activeSubId))
+            .let { recentCarriers.addTo(it, SystemClock.elapsedRealtime()) }
     }
 
     @Suppress("DEPRECATION")

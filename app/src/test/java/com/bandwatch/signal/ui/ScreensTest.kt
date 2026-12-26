@@ -14,7 +14,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
@@ -37,15 +39,20 @@ import com.bandwatch.signal.data.TrafficProgress
 import com.bandwatch.signal.data.UsCountyEntry
 import com.bandwatch.signal.model.AppSettings
 import com.bandwatch.signal.model.BandInfo
+import com.bandwatch.signal.model.BearerQos
 import com.bandwatch.signal.model.CellConnectionRole
 import com.bandwatch.signal.model.CellSnapshot
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.DuplexMode
 import com.bandwatch.signal.model.NetworkTech
+import com.bandwatch.signal.model.RadioChannel
+import com.bandwatch.signal.model.RadioDetails
 import com.bandwatch.signal.model.SimSlotInfo
 import com.bandwatch.signal.model.withConnectionWidth
+import com.bandwatch.signal.model.withRadioDetails
 import com.bandwatch.signal.rf.DataSession
+import com.bandwatch.signal.shizuku.ShizukuStatus
 import com.bandwatch.signal.ui.theme.BandWatchTheme
 import com.bandwatch.signal.ui.theme.RfColors
 import com.bandwatch.signal.util.TowerLookupHelper
@@ -126,6 +133,7 @@ class ScreensTest {
         traffic: TrafficProgress? = null,
         onToggleTraffic: () -> Unit = {},
         onTogglePrivacyMode: (Boolean) -> Unit = {},
+        onShowRecentCarriers: (Boolean) -> Unit = {},
         onSamsung: () -> Unit = {}
     ) {
         DashboardScreen(
@@ -153,6 +161,10 @@ class ScreensTest {
             onToggleKeepScreenOn = {},
             onTogglePrivacyMode = onTogglePrivacyMode,
             onToggleTowerIdsInPrivacyMode = {},
+            shizukuStatus = null,
+            onShowRecentCarriers = onShowRecentCarriers,
+            onToggleShizuku = {},
+            onAllowShizuku = {},
             onSaveTowerNote = { _, _, _ -> },
             onDeleteTowerNote = {},
             onLoadFccSpectrum = {},
@@ -214,6 +226,102 @@ class ScreensTest {
         val intent = TowerLookupHelper.samsungNetworkInfoIntent()
         assertEquals(Intent.ACTION_DIAL, intent.action)
         assertEquals("*#0011", intent.data?.schemeSpecificPart)
+    }
+
+    private val pixelNsa = cricket.copy(primaryCell = lte.copy(sinrDb = 9)).withRadioDetails(
+        RadioDetails(
+            channels = listOf(
+                RadioChannel(NetworkTech.LTE, true, 2, 20_000, 1100),
+                RadioChannel(NetworkTech.NR, false, 77, 40_000, 632_064),
+                RadioChannel(NetworkTech.NR, false, 77, 80_000, 662_666)
+            ),
+            bearers = listOf(BearerQos(false, 8, false), BearerQos(true, 5, false))
+        )
+    )
+
+    @Test
+    fun shizukuNamesEveryCarrier() {
+        show("dash_shizuku") { Dashboard(pixelNsa) }
+        listOf("1900 PCS • 20 MHz", "140 MHz total", "QCI 8 • IMS 5").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+        compose.onNodeWithText("Band hidden by phone").assertDoesNotExist()
+        compose.onNodeWithText("5xCA", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun totalSaysWhenItLeavesOut5g() {
+        val combo = cricket.withRadioDetails(
+            RadioDetails(listOf(2, 66, 30).map { RadioChannel(NetworkTech.LTE, it == 2, it, 10_000, null) })
+        )
+        show("dash_shizuku_4g_total") { Dashboard(combo) }
+        compose.onNodeWithText("30 MHz on 4G").assertIsDisplayed()
+        compose.onNodeWithText("30 MHz total").assertDoesNotExist()
+    }
+
+    @Test
+    fun droppedCarriersCanBeHidden() {
+        val nsa = cricket.withRadioDetails(
+            RadioDetails(
+                listOf(
+                    RadioChannel(NetworkTech.LTE, true, 2, 20_000, 1100),
+                    RadioChannel(NetworkTech.NR, false, null, null, null)
+                )
+            )
+        ).copy(recentChannels = listOf(66, 30, 14).map { RadioChannel(NetworkTech.LTE, false, it, 10_000, null) })
+        var settings by mutableStateOf(AppSettings())
+        show("dash_shizuku_recent") {
+            Dashboard(nsa, settings = settings, onShowRecentCarriers = { settings = settings.copy(showRecentCarriers = it) })
+        }
+        compose.onNodeWithText("B30").assertIsDisplayed()
+        // Those widths belong to 4G carriers that are listed one by one.
+        compose.onNodeWithText("5xCA", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Recent on this cell (3)").performClick()
+        compose.onNodeWithText("B30").assertDoesNotExist()
+        compose.onNodeWithText("Show").assertIsDisplayed()
+    }
+
+    @Test
+    fun comboWithoutWidthsStillNamesItsBands() {
+        val combo = cricket.copy(
+            mode = ConnectionMode.LTE_ADV,
+            primaryCell = lte.copy(bandwidthKhz = 20_000),
+            modemHidNrCellInNsa = false,
+            hiddenNrSignal = null,
+            carrierBandwidthsKhz = emptyList()
+        ).withRadioDetails(
+            RadioDetails(listOf(2, 66, 30, 14).map { RadioChannel(NetworkTech.LTE, it == 2, it, null, null) })
+        )
+        show("dash_shizuku_combo") { Dashboard(combo) }
+        listOf("B66", "B30", "B14").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithText("total", substring = true).assertDoesNotExist()
+        assertEquals(3, bounds("--").size)
+    }
+
+    @Test
+    fun shizukuFillsTheMiniWindow() {
+        show("dash_shizuku_pip") {
+            Box(Modifier.size(200.dp, 160.dp)) { PipScreen(pixelNsa, showTowerIds = true) }
+        }
+        listOf("n77", "40+80 MHz", "20 MHz • SINR 9", "eNB 100000 • QCI 8").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun shizukuSettingSaysWhatToDo() {
+        var allowed = 0
+        show("dash_shizuku_setting") {
+            Column {
+                ShizukuSetting(true, ShizukuStatus.NEEDS_PERMISSION, {}, { allowed++ }, {})
+                ShizukuSetting(true, ShizukuStatus.NOT_RUNNING, {}, {}, {})
+                ShizukuSetting(true, ShizukuStatus.CONNECTED, {}, {}, {})
+            }
+        }
+        compose.onNodeWithText("Allow BandWatch").performClick()
+        assertEquals(1, allowed)
+        compose.onNodeWithText("Set up Shizuku").assertIsDisplayed()
+        compose.onNodeWithText("Connected").assertIsDisplayed()
     }
 
     @Test
