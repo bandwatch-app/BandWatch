@@ -217,10 +217,9 @@ class TxSpectrumRepositoryTest {
         val caFile = caCandidates.firstOrNull { it.exists() }
             ?: error("Could not locate fcc_counties/06.json.gz")
         val caJson = java.util.zip.GZIPInputStream(caFile.inputStream()).bufferedReader().use { it.readText() }
-        val la = FccSpectrumRepository.parseCountyDatasetJson(caJson, "06037", "verizon")
+        val la = FccSpectrumRepository.parseStateDatasetJson(caJson)!!.counties["06037"]
         assertNotNull(la)
-        assertTrue(la!!.carriers.isNotEmpty())
-        val vzw = la.carriers.first { it.carrierKey == "verizon" }
+        val vzw = la!!.first { it.carrierKey == "verizon" }
         val b13 = vzw.bands.first { it.bandKey == "B13" }
         assertEquals("11 MHz", b13.downlinkMhzLabel)
         assertTrue(b13.duplexDetailLabel!!.contains("11×11"))
@@ -281,12 +280,63 @@ class TxSpectrumRepositoryTest {
         val file = listOf(File("src/main/assets/fcc_counties/17.json.gz"), File("app/src/main/assets/fcc_counties/17.json.gz"))
             .first { it.exists() }
         val json = file.inputStream().use { FccSpectrumRepository.readStreamAutoDecompress(it) }
-        val cook = FccSpectrumRepository.parseCountyDatasetJson(json, "17031", "att")!!
-        val att = CarrierSpectrum.fromNational(cook.carriers.first { it.carrierKey == "att" })
+        val cook = FccSpectrumRepository.parseStateDatasetJson(json)!!.counties["17031"]!!
+        val att = CarrierSpectrum.fromNational(cook.first { it.carrierKey == "att" })
         assertEquals("B71 / n71", att.first().band)
         assertEquals("600 MHz", att.first().name)
         assertEquals(5.0, att.first().mhz, 0.01)
         assertEquals(SpectrumTier.MMWAVE, att.last().tier)
         assertEquals(att.map { it.tier.ordinal }.sorted(), att.map { it.tier.ordinal })
+    }
+
+    private fun asset(path: String): String =
+        listOf(File("src/main/assets/$path"), File("app/src/main/assets/$path")).first { it.exists() }
+            .inputStream().use { FccSpectrumRepository.readStreamAutoDecompress(it) }
+
+    @Test
+    fun everyStateHasAMapWithDataForEachCounty() {
+        val index = FccSpectrumRepository.parseUsCountyIndexText(asset("us_county_index.tsv.gz")).map { it.fips }.toSet()
+        val states = index.map { it.take(2) }.toSet()
+        assertEquals(56, states.size)
+        var counties = 0
+        for (state in states) {
+            val shapes = CountyShapesRepository.parse(state, asset("county_shapes/$state.tsv.gz"))!!
+            val data = FccSpectrumRepository.parseStateDatasetJson(asset("fcc_counties/$state.json.gz"))!!.counties.keys
+            for (county in shapes.counties) {
+                assertTrue(county.fips, county.fips in index && county.fips in data)
+            }
+            counties += shapes.counties.size
+        }
+        assertEquals(3230, counties)
+    }
+
+    @Test
+    fun mapFindsTheCountyUnderATap() {
+        fun countyAt(state: String, lon: Float, lat: Float) =
+            CountyShapesRepository.parse(state, asset("county_shapes/$state.tsv.gz"))!!.countyAt(lon, lat)?.fips
+        assertEquals("48201", countyAt("48", -95.37f, 29.76f)) // Houston
+        assertEquals("17031", countyAt("17", -87.65f, 41.85f)) // Chicago
+        assertEquals("24510", countyAt("24", -76.61f, 39.30f)) // Baltimore city, inside a ring of Baltimore County
+        assertEquals("02016", countyAt("02", -187.1f, 52.9f)) // Attu, past the 180th meridian
+        assertNull(countyAt("17", -95.37f, 29.76f))
+    }
+
+    @Test
+    fun stateTotalsMatchTheCountyScreen() {
+        val texas = FccSpectrumUiState.Loaded(
+            county = null, coordinates = null, activeCarrierKey = "att", activeOperatorName = "AT&T", plmn = "310-410",
+            carriers = emptyList(), datasetUpdatedDate = null, datasetSource = null,
+            txDataset = dataset, initialTxFips = "48201"
+        )
+        val totals = CarrierSpectrum.stateTotals(texas)
+        assertEquals(254, totals.size)
+        assertEquals(255.5, totals["48201"]!![NetworkOwner.ATT]!!.sub6, 0.01)
+
+        val counties = FccSpectrumRepository.parseStateDatasetJson(asset("fcc_counties/17.json.gz"))!!.counties
+        val illinois = texas.copy(initialTxFips = null, stateCounties = counties, carriers = counties["17031"]!!)
+        val cook = CarrierSpectrum.stateTotals(illinois)["17031"]!!
+        NetworkOwner.entries.forEach {
+            assertEquals(CarrierSpectrum.totalMhz(CarrierSpectrum.rows(illinois, it)), cook[it]!!.sub6, 0.01)
+        }
     }
 }

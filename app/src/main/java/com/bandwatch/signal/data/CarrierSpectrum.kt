@@ -22,6 +22,12 @@ data class SpectrumRow(
         get() = if (mhz > 0.001) "${TxSpectrumRepository.formatMhz(mhz)} MHz" else "UL only"
 }
 
+/** Download MHz one carrier has in one county. */
+data class SpectrumTotals(val low: Double, val mid: Double, val mmWave: Double) {
+    /** Leaves out mmWave, which would dwarf the rest but reaches only a block or two. */
+    val sub6: Double get() = low + mid
+}
+
 /** Lists one carrier's bands in one county, lowest frequency first, from either FCC dataset. */
 object CarrierSpectrum {
 
@@ -31,12 +37,31 @@ object CarrierSpectrum {
         return if (texas != null && texasCounty != null) {
             fromTexas(texasCounty, texas.bands, owner)
         } else {
-            state.carriers.firstOrNull { it.carrierKey == owner.key }?.let { fromNational(it) }.orEmpty()
+            fromNational(state.carriers, owner)
         }
     }
 
     /** Download MHz below 6 GHz. */
-    fun totalMhz(rows: List<SpectrumRow>): Double = rows.filter { it.tier != SpectrumTier.MMWAVE }.sumOf { it.mhz }
+    fun totalMhz(rows: List<SpectrumRow>): Double = totals(rows).sub6
+
+    fun totals(rows: List<SpectrumRow>): SpectrumTotals {
+        fun sum(tier: SpectrumTier) = rows.filter { it.tier == tier }.sumOf { it.mhz }
+        return SpectrumTotals(sum(SpectrumTier.LOW), sum(SpectrumTier.MID), sum(SpectrumTier.MMWAVE))
+    }
+
+    /** Totals for every county in the state on screen, by county FIPS code. */
+    fun stateTotals(state: FccSpectrumUiState.Loaded): Map<String, Map<NetworkOwner, SpectrumTotals>> {
+        val texas = state.txDataset
+        return if (texas != null && state.initialTxFips != null) {
+            texas.countiesByFips.mapValues { (_, county) ->
+                NetworkOwner.entries.associateWith { totals(fromTexas(county, texas.bands, it)) }
+            }
+        } else {
+            state.stateCounties.mapValues { (_, carriers) ->
+                NetworkOwner.entries.associateWith { totals(fromNational(carriers, it)) }
+            }
+        }
+    }
 
     private class BandName(val band: String, val name: String, val tier: SpectrumTier)
 
@@ -127,6 +152,9 @@ object CarrierSpectrum {
     )
     private val nationalLow = setOf("B71_n71", "n29", "B12", "B13", "B14", "B5_n5")
     private val nationalMmWave = setOf("n258", "n261", "n260", "mmWave")
+
+    private fun fromNational(carriers: List<CountyCarrierHoldings>, owner: NetworkOwner): List<SpectrumRow> =
+        carriers.firstOrNull { it.carrierKey == owner.key }?.let { fromNational(it) }.orEmpty()
 
     internal fun fromNational(holdings: CountyCarrierHoldings): List<SpectrumRow> =
         holdings.bands.map { band ->

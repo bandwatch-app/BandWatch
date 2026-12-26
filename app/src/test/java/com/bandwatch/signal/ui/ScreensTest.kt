@@ -7,18 +7,28 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.unit.dp
 import com.bandwatch.signal.data.CountyAreaInfo
+import com.bandwatch.signal.data.FccSpectrumRepository
 import com.bandwatch.signal.data.FccSpectrumUiState
 import com.bandwatch.signal.data.TowerSighting
 import com.bandwatch.signal.data.TxSpectrumRepository
+import com.bandwatch.signal.data.UsCountyEntry
 import com.bandwatch.signal.model.AppSettings
 import com.bandwatch.signal.model.BandInfo
 import com.bandwatch.signal.model.CellConnectionRole
@@ -85,6 +95,10 @@ class ScreensTest {
 
     private fun show(name: String, content: @Composable () -> Unit) {
         compose.setContent { BandWatchTheme(content) }
+        save(name)
+    }
+
+    private fun save(name: String) {
         compose.waitForIdle()
         val dir = File("build/screens").apply { mkdirs() }
         compose.runOnUiThread {
@@ -198,13 +212,15 @@ class ScreensTest {
         compose.onNodeWithText("Copy coordinates").assertIsDisplayed()
     }
 
-    @Test
-    fun countySpectrumShowsOnlyTheCurrentCarrier() {
-        val file = listOf(File("src/main/assets/spectrum_tx.json.gz"), File("app/src/main/assets/spectrum_tx.json.gz"))
-            .first { it.exists() }
-        val dataset = file.inputStream().use { TxSpectrumRepository.parseGzipStream(it) }!!
+    private fun assetStream(path: String) =
+        listOf(File("src/main/assets/$path"), File("app/src/main/assets/$path")).first { it.exists() }.inputStream()
+
+    private val countyIndex = assetStream("us_county_index.tsv.gz").use { FccSpectrumRepository.parseUsCountyIndexStream(it) }
+
+    private val texas by lazy {
+        val dataset = assetStream("spectrum_tx.json.gz").use { TxSpectrumRepository.parseGzipStream(it) }!!
         val county = CountyAreaInfo("Travis", "TX", "Texas", "48453", "Test")
-        val state = FccSpectrumUiState.Loaded(
+        FccSpectrumUiState.Loaded(
             county = county,
             coordinates = null,
             activeCarrierKey = "att",
@@ -215,13 +231,82 @@ class ScreensTest {
             datasetSource = null,
             txDataset = dataset,
             initialTxFips = "48453",
-            gpsCounty = county
+            gpsCounty = county,
+            usCountyIndex = countyIndex
         )
-        show("county_spectrum") { Spectrum(state, "AT&T", "310-410") }
+    }
+
+    private val illinois by lazy {
+        val json = assetStream("fcc_counties/17.json.gz").use { FccSpectrumRepository.readStreamAutoDecompress(it) }
+        val counties = FccSpectrumRepository.parseStateDatasetJson(json)!!.counties
+        val county = CountyAreaInfo("Cook County", "IL", "Illinois", "17031", "Test")
+        texas.copy(
+            county = county,
+            carriers = counties["17031"]!!,
+            initialTxFips = null,
+            gpsCounty = county,
+            stateCounties = counties
+        )
+    }
+
+    @Test
+    fun countySpectrumShowsOnlyTheCurrentCarrier() {
+        show("county_spectrum") { Spectrum(texas, "AT&T", "310-410") }
         compose.onNodeWithText("AT&T Spectrum").assertIsDisplayed()
         compose.onNodeWithText("Travis County, TX").assertIsDisplayed()
         compose.onNodeWithText("B14").assertIsDisplayed()
+        compose.onNodeWithText("Compare").assertIsDisplayed()
+        compose.onNodeWithText("Map").assertIsDisplayed()
         compose.onNodeWithText("Verizon").assertDoesNotExist()
+    }
+
+    @Test
+    fun countySpectrumComparesCarriersOnRequest() {
+        show("county_compare") { Spectrum(texas, "AT&T", "310-410") }
+        compose.onNodeWithText("Compare").performClick()
+        compose.onNodeWithText("T-Mobile").assertIsDisplayed()
+        compose.onNodeWithText("B13").assertDoesNotExist()
+        compose.onNodeWithText("Verizon").performClick()
+        compose.onNodeWithText("B13").assertExists()
+        save("county_compare")
+        compose.onNodeWithText("Compare").performClick()
+        compose.onNodeWithText("Verizon").assertDoesNotExist()
+    }
+
+    /** Opens the map, waits for the outlines, and returns the counties that taps open. */
+    private fun openMap(name: String, state: FccSpectrumUiState.Loaded, operator: String, plmn: String): List<String> {
+        val opened = mutableListOf<String>()
+        show(name) { Spectrum(state, operator, plmn) { opened += it.fips } }
+        compose.onNodeWithText("Map").performClick()
+        compose.waitUntil(20_000) {
+            compose.onAllNodesWithContentDescription("County map", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        save(name)
+        return opened
+    }
+
+    private val map get() = compose.onNodeWithContentDescription("County map", substring = true)
+
+    @Test
+    fun countyMapOpensTheTappedCounty() {
+        val opened = openMap("county_map_tx", texas, "AT&T", "310-410")
+        map.performTouchInput { click(center) }
+        compose.waitUntil { opened.isNotEmpty() }
+        assertEquals("48", opened.single().take(2))
+        compose.onNodeWithText("Reset").assertDoesNotExist()
+        map.performTouchInput {
+            pinch(center - Offset(20f, 0f), center - Offset(150f, 0f), center + Offset(20f, 0f), center + Offset(150f, 0f))
+        }
+        compose.onNodeWithText("Reset").assertIsDisplayed()
+        save("county_map_zoomed")
+    }
+
+    @Test
+    fun countyMapWorksOutsideTexas() {
+        openMap("county_map_il", illinois, "Verizon", "311-480")
+        compose.onNodeWithText("Who has the most").performClick()
+        save("county_map_il_most")
+        compose.onNodeWithText("Cook County, IL:", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -231,14 +316,19 @@ class ScreensTest {
     }
 
     @Composable
-    private fun Spectrum(state: FccSpectrumUiState, operator: String, plmn: String) {
+    private fun Spectrum(
+        state: FccSpectrumUiState,
+        operator: String,
+        plmn: String,
+        onSelectCounty: (UsCountyEntry) -> Unit = {}
+    ) {
         Surface(color = RfColors.Background, contentColor = RfColors.TextPrimary) {
-            Column(Modifier.fillMaxSize().padding(20.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
                 CountySpectrumContent(
                     state = state,
                     snapshot = CellularSnapshot(operatorName = operator, plmn = plmn),
                     onRefresh = {},
-                    onSelectCounty = {}
+                    onSelectCounty = onSelectCounty
                 )
             }
         }
