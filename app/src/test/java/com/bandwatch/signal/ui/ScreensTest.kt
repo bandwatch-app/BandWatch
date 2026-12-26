@@ -52,6 +52,7 @@ import com.bandwatch.signal.model.SimSlotInfo
 import com.bandwatch.signal.model.withConnectionWidth
 import com.bandwatch.signal.model.withRadioDetails
 import com.bandwatch.signal.rf.DataSession
+import com.bandwatch.signal.shizuku.SamsungMenu
 import com.bandwatch.signal.shizuku.ShizukuStatus
 import com.bandwatch.signal.ui.theme.BandWatchTheme
 import com.bandwatch.signal.ui.theme.RfColors
@@ -134,7 +135,7 @@ class ScreensTest {
         onToggleTraffic: () -> Unit = {},
         onTogglePrivacyMode: (Boolean) -> Unit = {},
         onShowRecentCarriers: (Boolean) -> Unit = {},
-        onSamsung: () -> Unit = {}
+        onSamsung: (SamsungMenu) -> Unit = {}
     ) {
         DashboardScreen(
             snapshot = snapshot,
@@ -149,7 +150,7 @@ class ScreensTest {
             onOpenDriveMode = {},
             onOpenTowerLog = {},
             onOpenMiniWindow = {},
-            onOpenSamsungNetworkInfo = onSamsung,
+            onOpenSamsungMenu = onSamsung,
             onRequestPermissions = {},
             onOpenLocationSettings = {},
             onRefreshNow = {},
@@ -223,9 +224,18 @@ class ScreensTest {
 
     @Test
     fun bandCombosDialsEverythingButTheLastKey() {
-        val intent = TowerLookupHelper.samsungNetworkInfoIntent()
+        val intent = TowerLookupHelper.samsungMenuDialerIntent(SamsungMenu.NETWORK_INFO)
         assertEquals(Intent.ACTION_DIAL, intent.action)
         assertEquals("*#0011", intent.data?.schemeSpecificPart)
+    }
+
+    @Test
+    fun shizukuAddsBandSelection() {
+        val opened = mutableListOf<SamsungMenu>()
+        show("dash_shizuku_menus") { Dashboard(cricket, settings = AppSettings(shizukuEnabled = true)) { opened += it } }
+        compose.onNodeWithText("Band Combos *#0011#").performClick()
+        compose.onNodeWithText("Band Select *#2263#").performClick()
+        assertEquals(listOf(SamsungMenu.NETWORK_INFO, SamsungMenu.BAND_SELECTION), opened)
     }
 
     private val pixelNsa = cricket.copy(primaryCell = lte.copy(sinrDb = 9)).withRadioDetails(
@@ -416,6 +426,7 @@ class ScreensTest {
         compose.onNodeWithText("Wi-Fi Calling (IWLAN)").assertIsDisplayed()
         compose.onNodeWithText("Market vendor: Nokia → Ericsson").assertIsDisplayed()
         compose.onNodeWithText("Log Tower").assertIsDisplayed()
+        compose.onNodeWithText("Band Select *#2263#").assertDoesNotExist()
         compose.onNodeWithText("Band Combos *#0011#").performClick()
         assertEquals(1, samsungTaps)
     }

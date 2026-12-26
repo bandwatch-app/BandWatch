@@ -1,5 +1,6 @@
 package com.bandwatch.signal.shizuku
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.AttributionSource
 import android.content.Context
@@ -47,6 +48,19 @@ class ShizukuRadioService(context: Context) : IShizukuRadioService.Stub() {
             }.details()
         }.getOrElse { RadioDetails(error = it.toString()) }.toJson()
     }
+
+    override fun grantPermission(packageName: String, permission: String): String? {
+        if (permission != Manifest.permission.WRITE_SECURE_SETTINGS) return "Not allowed to grant $permission"
+        val (exitCode, output) = run(listOf("pm", "grant", packageName, permission))
+        if (exitCode == 0 && !output.contains("Error") && !output.contains("Exception")) return null
+        return output.trim().take(MAX_ERROR_LENGTH).ifEmpty { "pm grant exited $exitCode" }
+    }
+
+    private fun run(command: List<String>): Pair<Int, String> = runCatching {
+        val process = ProcessBuilder(command).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().use { it.readText() }
+        process.waitFor() to output
+    }.getOrElse { -1 to it.toString() }
 
     override fun destroy() {
         runCatching { listener?.stop() }
@@ -122,6 +136,8 @@ class ShizukuRadioService(context: Context) : IShizukuRadioService.Stub() {
     companion object {
         /** Hidden in the public SDK as TelephonyManager.NETWORK_TYPE_LTE_CA. */
         private const val NETWORK_TYPE_LTE_CA = 19
+
+        private const val MAX_ERROR_LENGTH = 300
 
         private val NR_ONLY_BANDS = setOf(77, 78, 79, 257, 258, 259, 260, 261)
 

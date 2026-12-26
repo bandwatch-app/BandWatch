@@ -12,7 +12,7 @@ Requires Android 10 or newer. Your phone may ask you to allow installs from your
 - **Tower details:** PCI, TAC, eNB/gNB, cell ID, neighbor cells and timing advance, where your phone reports them.
 - **County spectrum:** lists the bands your current carrier (Verizon, AT&T, T-Mobile or EchoStar) can use in any of 3,247 U.S. counties and county equivalents, built from FCC license and lease records. Tap **Compare** for the other carriers, then a carrier for its bands, or **Map** for the whole state. U.S. networks only.
 - **Market vendor:** shows who makes most of the cell site radios in your area for your carrier (Ericsson, Nokia or Samsung). It's approximate, from market maps and field reports, and also goes in the Tower Log.
-- **Samsung shortcut:** on Galaxy phones, a button starts the `*#0011#` network screen, which shows the real band combos.
+- **Samsung shortcut:** on Galaxy phones, a button starts the `*#0011#` network screen, which shows the real band combos. With Shizuku it opens in one tap, and a second button opens the `*#2263#` band selection menu. Bands turned off there stay off until you choose **Automatic** in that menu.
 - **Dual SIM:** follows the SIM you use for data, or stays on the one you pick.
 - **Status bar monitor:** an optional icon that keeps your band and signal in view while you use other apps.
 - **AT&T and Cricket site types:** a best guess at whether you are on a small cell or an indoor system.

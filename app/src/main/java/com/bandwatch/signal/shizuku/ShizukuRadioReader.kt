@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
 enum class ShizukuStatus(val label: String) {
@@ -43,6 +44,10 @@ class ShizukuRadioReader(private val context: Context) {
 
     @Volatile
     private var reading: Reading? = null
+
+    /** Why the last Samsung menu didn't open, for the modem report. */
+    @Volatile
+    private var menuError: String? = null
 
     private var bindingSinceMs: Long? = null
     private var retryAtMs = 0L
@@ -103,6 +108,31 @@ class ShizukuRadioReader(private val context: Context) {
     fun detailsFor(subId: Int): RadioDetails? = reading
         ?.takeIf { it.subId == subId && SystemClock.elapsedRealtime() - it.atMs < STALE_MS }
         ?.details
+        ?.let { it.copy(error = it.error ?: menuError) }
+
+    /** Opens one of Samsung's screens directly. False when that didn't work, so the dialer is needed. */
+    suspend fun openMenu(menu: SamsungMenu): Boolean {
+        val connected = service.takeIf { status.value == ShizukuStatus.CONNECTED }
+        if (connected == null) {
+            menuError = "menu ${menu.code}: Shizuku not connected"
+            return false
+        }
+        if (!SamsungMenuLauncher.canLaunch(context)) {
+            // The call waits for a shell command to finish, so keep it off the main thread.
+            val grant = withContext(Dispatchers.IO) {
+                runCatching {
+                    connected.grantPermission(context.packageName, android.Manifest.permission.WRITE_SECURE_SETTINGS)
+                }.getOrElse { it.toString() }
+            }
+            if (grant != null && !SamsungMenuLauncher.canLaunch(context)) {
+                menuError = "menu ${menu.code}: $grant"
+                return false
+            }
+        }
+        val error = SamsungMenuLauncher.open(context, menu)
+        menuError = error?.let { "menu ${menu.code}: $it" }
+        return error == null
+    }
 
     fun requestPermission() {
         runCatching {
