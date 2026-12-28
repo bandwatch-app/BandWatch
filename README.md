@@ -20,8 +20,9 @@ Requires Android 10 or newer. Your phone may ask you to allow installs from your
 - **Mini Window:** live band, signal and width in a floating window over your other apps.
 - **Shizuku on Pixels and Samsungs (optional):** names each band in use, with its width and QCI. Samsungs can leave some of it out. Needs Android 12 or newer.
 - **Tower Log:** each entry saves the time, GPS spot, maps link, carrier, bands, signal and eNB/gNB. Save or share it as a CSV.
+- **Live Wi-Fi stats:** when connected to Wi-Fi, shows the generation (`Wi-Fi 4/5/6/6E/7`), band and channel width, SSID, link speed, RSSI, channel, frequency and IP, with TX/RX, security, gateway and BSSID inside an expandable drawer.
 - **Tower notes and CellMapper links:** label the towers you know and look up the rest.
-- **Privacy Mode:** hides cell and location identifiers so you can share screenshots. Tap the eye at the top to switch it.
+- **Privacy Mode:** hides cell, location and Wi-Fi identifiers (SSID, BSSID and IP) so you can share screenshots. Tap the eye at the top to switch it.
 
 ## Privacy
 Signal readings and your Tower Log stay on your phone unless you export or share them. BandWatch goes online when you open County Spectrum, to refresh FCC data and, if the maps in the app can't place you, to look up your county, when you follow a link such as CellMapper, or when you tap **Wake 5G**, which downloads up to 100 MB from Cloudflare's speed test over mobile data.

@@ -34,6 +34,8 @@ import com.bandwatch.signal.data.CountyAreaInfo
 import com.bandwatch.signal.data.FccSpectrumRepository
 import com.bandwatch.signal.data.FccSpectrumUiState
 import com.bandwatch.signal.data.StateSpectrum
+import com.bandwatch.signal.data.TowerNote
+import com.bandwatch.signal.data.TowerNoteStore
 import com.bandwatch.signal.data.TowerSighting
 import com.bandwatch.signal.data.TrafficProgress
 import com.bandwatch.signal.data.UsCountyEntry
@@ -49,6 +51,7 @@ import com.bandwatch.signal.model.NetworkTech
 import com.bandwatch.signal.model.RadioChannel
 import com.bandwatch.signal.model.RadioDetails
 import com.bandwatch.signal.model.SimSlotInfo
+import com.bandwatch.signal.model.WifiSnapshot
 import com.bandwatch.signal.model.withConnectionWidth
 import com.bandwatch.signal.model.withRadioDetails
 import com.bandwatch.signal.rf.DataSession
@@ -99,6 +102,23 @@ class ScreensTest {
         pci = 412,
         rsrpDbm = -109
     )
+    private val sampleWifi = WifiSnapshot(
+        ssid = "HomeWiFi",
+        bssid = "aa:bb:cc:dd:ee:ff",
+        rssiDbm = -51,
+        frequencyMhz = 5260,
+        channel = 52,
+        channelWidthMhz = 80,
+        channelWidthLabel = "80 MHz",
+        standardLabel = "Wi-Fi 6",
+        phyLabel = "ax",
+        linkSpeedMbps = 864,
+        txLinkSpeedMbps = 864,
+        rxLinkSpeedMbps = 864,
+        ipAddress = "192.168.1.42",
+        gatewayAddress = "192.168.1.1",
+        securityLabel = "WPA3"
+    )
     private val hiddenNr = CellularSnapshot(
         operatorName = "Example Wireless",
         plmn = "001-01",
@@ -131,6 +151,7 @@ class ScreensTest {
     private fun Dashboard(
         snapshot: CellularSnapshot,
         settings: AppSettings = AppSettings(),
+        towerNotes: Map<String, TowerNote> = emptyMap(),
         traffic: TrafficProgress? = null,
         onToggleTraffic: () -> Unit = {},
         onTogglePrivacyMode: (Boolean) -> Unit = {},
@@ -142,7 +163,7 @@ class ScreensTest {
             marketVendor = "Nokia → Ericsson",
             settings = settings,
             fccSpectrumState = FccSpectrumUiState.Idle,
-            towerNotes = emptyMap(),
+            towerNotes = towerNotes,
             towerLogCount = 3,
             traffic = traffic,
             onToggleTraffic = onToggleTraffic,
@@ -206,11 +227,82 @@ class ScreensTest {
         // The carrier shares the mode's line, and the details toggle shares each band's last line.
         assertEquals(bounds("5G NSA").single().center.y, bounds("cricket • AT&T 310-410").single().center.y, 6f)
         val toggles = bounds("RSRQ/SINR")
-        val lines = bounds("5xCA 10+20+10+10+15 MHz") + bounds("DL 1980.0 MHz  •  EARFCN 1100")
+        val lines = bounds("5xCA 10+20+10+10+15 MHz") + bounds("DL 1980.0 MHz · EARFCN 1100")
         assertEquals(2, toggles.size)
         assertEquals(2, lines.size)
         toggles.zip(lines).forEach { (toggle, line) -> assertEquals(line.center.y, toggle.center.y, 8f) }
         compose.onNodeWithText("Log Tower").assertIsDisplayed()
+        compose.onNodeWithText("0 Neighbor Cells").assertDoesNotExist()
+    }
+
+    @Test
+    fun dashboardShowsLiveWifiAndRespectsPrivacyMode() {
+        val verizonB66 = lte.copy(
+            band = BandInfo(66, "B66", "AWS-3", DuplexMode.FDD, 2127.5),
+            channelNumber = 66611,
+            frequencyMhz = 2127.5,
+            bandwidthKhz = 15_000,
+            pci = 101,
+            enbId = 200_000,
+            sectorId = 12,
+            tac = 12345,
+            rsrpDbm = -93
+        )
+        val homeSnap = CellularSnapshot(
+            operatorName = "Verizon",
+            phoneCarrierName = "Visible",
+            plmn = "311-480",
+            mode = ConnectionMode.NR_NSA,
+            primaryCell = verizonB66,
+            modemHidNrCellInNsa = true,
+            hasRequiredPermissions = true,
+            simSlots = listOf(
+                SimSlotInfo(1, 0, "Visible", "Visible", isDefaultData = true),
+                SimSlotInfo(2, 1, "Cricket", "Cricket", isDefaultData = false)
+            ),
+            activeSubId = 1,
+            wifi = sampleWifi
+        ).withRadioDetails(
+            RadioDetails(listOf(RadioChannel(NetworkTech.LTE, true, 66, 15_000, 66611)))
+        )
+        val site = TowerNoteStore.resolveActiveSite(homeSnap)!!
+        val homeNote = TowerNote(
+            siteKey = site.siteKey,
+            siteIdLabel = site.siteIdLabel,
+            plmn = site.plmn,
+            carrierName = site.carrierName,
+            name = "Home Site",
+            note = "C-Band + mmWave sector",
+            updatedAtMs = 1L
+        )
+        var privacy by mutableStateOf(false)
+        show("dashboard_wifi") {
+            Dashboard(
+                snapshot = homeSnap,
+                settings = AppSettings(privacyMode = privacy),
+                towerNotes = mapOf(homeNote.siteKey to homeNote)
+            )
+        }
+        compose.onNodeWithText("Wi-Fi 6").assertIsDisplayed()
+        compose.onNodeWithText("5 GHz · 80 MHz").assertIsDisplayed()
+        compose.onNodeWithText("HomeWiFi · 864 Mbps (ax)").assertIsDisplayed()
+        compose.onNodeWithText("-51").assertIsDisplayed()
+        compose.onNodeWithText("Ch 52 · 5260 MHz · IP 192.168.1.42").assertIsDisplayed()
+
+        // Expand Wi-Fi details drawer
+        compose.onNodeWithText("Details").performClick()
+        save("dashboard_wifi_expanded")
+        compose.onNodeWithText("TX 864 Mbps · RX 864 Mbps · PHY 802.11ax").assertIsDisplayed()
+        compose.onNodeWithText("BSSID aa:bb:cc:dd:ee:ff").assertIsDisplayed()
+
+        // Privacy Mode hides SSID, IP, gateway, and BSSID while keeping band, speed, channel, and RSSI
+        privacy = true
+        save("dashboard_wifi_private")
+        compose.onNodeWithText("HomeWiFi", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("192.168.1.42", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("aa:bb:cc:dd:ee:ff", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("864 Mbps (ax)").assertIsDisplayed()
+        compose.onNodeWithText("Ch 52 · 5260 MHz · WPA3").assertIsDisplayed()
     }
 
     @Test
@@ -230,12 +322,38 @@ class ScreensTest {
     }
 
     @Test
-    fun shizukuAddsBandSelection() {
+    fun shizukuAddsBandSelectionInToolsSheet() {
         val opened = mutableListOf<SamsungMenu>()
         show("dash_shizuku_menus") { Dashboard(cricket, settings = AppSettings(shizukuEnabled = true)) { opened += it } }
+        compose.onNodeWithText("Tools").performClick()
         compose.onNodeWithText("Band Combos *#0011#").performClick()
+        compose.onNodeWithText("Tools").performClick()
         compose.onNodeWithText("Band Select *#2263#").performClick()
         assertEquals(listOf(SamsungMenu.NETWORK_INFO, SamsungMenu.BAND_SELECTION), opened)
+    }
+
+    @Test
+    fun toolsSheetPreviewRendersCleanly() {
+        show("tools_sheet") {
+            Surface(color = RfColors.Surface, contentColor = RfColors.TextPrimary) {
+                Box(modifier = Modifier.padding(top = 16.dp)) {
+                    ToolsSheetContent(
+                        towerLogCount = 3,
+                        onOpenDriveMode = {},
+                        onOpenTowerLog = {},
+                        onOpenMiniWindow = {},
+                        onOpenSamsungMenu = {},
+                        showBandSelection = true,
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Driving Mode").assertIsDisplayed()
+        compose.onNodeWithText("Tower Log (3)").assertIsDisplayed()
+        compose.onNodeWithText("Mini Window").assertIsDisplayed()
+        compose.onNodeWithText("Band Combos *#0011#").assertIsDisplayed()
+        compose.onNodeWithText("Band Select *#2263#").assertIsDisplayed()
     }
 
     private val pixelNsa = cricket.copy(primaryCell = lte.copy(sinrDb = 9)).withRadioDetails(
@@ -426,6 +544,7 @@ class ScreensTest {
         compose.onNodeWithText("Wi-Fi Calling (IWLAN)").assertIsDisplayed()
         compose.onNodeWithText("Market vendor: Nokia → Ericsson").assertIsDisplayed()
         compose.onNodeWithText("Log Tower").assertIsDisplayed()
+        compose.onNodeWithText("Tools").performClick()
         compose.onNodeWithText("Band Select *#2263#").assertDoesNotExist()
         compose.onNodeWithText("Band Combos *#0011#").performClick()
         assertEquals(1, samsungTaps)
