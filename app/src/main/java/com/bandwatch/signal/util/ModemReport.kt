@@ -61,6 +61,16 @@ object ModemReport {
         }
         snapshot.radioDataNotes.forEach { add("Shizuku data: $it") }
         snapshot.radioDetailsError?.let { add("Shizuku error: $it") }
+        snapshot.wifi?.let { w ->
+            val parts = listOfNotNull(
+                w.standardLabel,
+                w.bandAndWidthLabel,
+                w.channel?.let { "Ch $it" },
+                w.rssiDbm?.let { "$it dBm" },
+                w.speedLabel
+            )
+            add("Wi-Fi: ${parts.joinToString(", ")}")
+        }
         add("Neighbors: ${snapshot.neighborCells.size}")
     }.joinToString("\n")
 

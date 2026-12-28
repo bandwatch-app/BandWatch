@@ -25,16 +25,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -82,7 +78,6 @@ import com.bandwatch.signal.data.FccSpectrumUiState
 import com.bandwatch.signal.data.TowerNote
 import com.bandwatch.signal.data.TowerNoteStore
 import com.bandwatch.signal.data.TowerSiteIdentity
-import com.bandwatch.signal.data.TrafficBurst
 import com.bandwatch.signal.data.TrafficProgress
 import com.bandwatch.signal.data.UsCountyEntry
 import com.bandwatch.signal.model.AppSettings
@@ -143,10 +138,12 @@ fun DashboardScreen(
     onCopyText: (String, String, String) -> Unit
 ) {
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
+    var showToolsSheet by rememberSaveable { mutableStateOf(false) }
     var showFccSpectrumSheet by rememberSaveable { mutableStateOf(false) }
     var showCopyLocationSheet by rememberSaveable { mutableStateOf(false) }
     var showTowerNoteSheet by rememberSaveable { mutableStateOf(false) }
     var expandedCarrierKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var wifiExpanded by rememberSaveable { mutableStateOf(false) }
     var neighborsExpanded by rememberSaveable { mutableStateOf(false) }
 
     val orderedCarriers = buildDisplayOrderedCells(snapshot)
@@ -224,6 +221,24 @@ fun DashboardScreen(
                     }
                 }
             )
+        },
+        bottomBar = {
+            if (snapshot.hasRequiredPermissions) {
+                MinimalBottomDock(
+                    hasActiveTowerNote = !settings.privacyMode && activeTowerNote != null,
+                    traffic = traffic,
+                    onOpenCountySpectrum = {
+                        showFccSpectrumSheet = true
+                        if (snapshot.networkOwner != null && !NetworkOwner.isForeign(snapshot.plmn)) onLoadFccSpectrum()
+                    },
+                    onOpenCellMapper = onOpenCellMapper,
+                    onOpenCopyLocation = { showCopyLocationSheet = true },
+                    onOpenTowerNote = { showTowerNoteSheet = true },
+                    onLogTower = onLogTower,
+                    onToggleTraffic = onToggleTraffic,
+                    onOpenTools = { showToolsSheet = true }
+                )
+            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -255,6 +270,7 @@ fun DashboardScreen(
                         onSelectAutoSim = onSelectAutoSim,
                         onSelectSim = onSelectSim
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
                 }
             }
 
@@ -263,11 +279,13 @@ fun DashboardScreen(
                 StatusModeRibbon(snapshot = snapshot)
                 if (marketVendor != null) {
                     Text(
-                        text = "Market vendor: $marketVendor",
-                        fontSize = 12.sp,
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = RfColors.TextMuted)) { append("Market vendor: ") }
+                            withStyle(SpanStyle(color = RfColors.TextSecondary)) { append(marketVendor) }
+                        },
+                        fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
-                        color = RfColors.TextSecondary,
-                        modifier = Modifier.padding(top = 4.dp)
+                        modifier = Modifier.padding(top = 3.dp)
                     )
                 }
                 snapshot.dataSession.warning?.let {
@@ -283,7 +301,7 @@ fun DashboardScreen(
                 HorizontalDivider(
                     color = networkColor(snapshot.networkOwner)?.copy(alpha = 0.6f) ?: RfColors.Hairline,
                     thickness = 1.dp,
-                    modifier = Modifier.padding(top = 10.dp)
+                    modifier = Modifier.padding(top = 8.dp)
                 )
             }
 
@@ -302,6 +320,7 @@ fun DashboardScreen(
             if (orderedCarriers.isEmpty()) {
                 item {
                     EmptySignalSection(snapshot = snapshot)
+                    HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
                 }
             } else {
                 orderedCarriers.forEachIndexed { idx, cell ->
@@ -339,52 +358,48 @@ fun DashboardScreen(
                 }
             }
 
-            // Minimalist Neighbor Cells Footer
-            if (snapshot.hasRequiredPermissions) {
-                item {
+            // Live Wi-Fi telemetry block (shown only while connected to Wi-Fi)
+            snapshot.wifi?.let { wifi ->
+                item(key = "wifi_section") {
+                    MinimalWifiSection(
+                        wifi = wifi,
+                        privacyMode = settings.privacyMode,
+                        expanded = wifiExpanded,
+                        onToggleExpand = { wifiExpanded = !wifiExpanded }
+                    )
+                    HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
+                }
+            }
+
+            // Minimalist Neighbor Cells Footer (omitted when 0 neighbors to keep the view uncluttered)
+            if (snapshot.hasRequiredPermissions && snapshot.neighborCells.isNotEmpty()) {
+                item(key = "neighbor_cells") {
                     MinimalNeighborsSection(
                         neighbors = snapshot.neighborCells,
                         privacyMode = settings.privacyMode,
                         expanded = neighborsExpanded,
                         onToggleExpand = { neighborsExpanded = !neighborsExpanded }
                     )
-                }
-            }
-
-            // Minimalist RF Lookup Tools Grid (County Spectrum, CellMapper, Copy GPS, Tower Note)
-            if (snapshot.hasRequiredPermissions) {
-                item(key = "rf_tools_bar") {
                     HorizontalDivider(color = RfColors.Hairline, thickness = 1.dp)
-                    RfLookupToolsRow(
-                        towerLogCount = towerLogCount,
-                        traffic = traffic,
-                        onToggleTraffic = onToggleTraffic,
-                        onLogTower = onLogTower,
-                        onOpenDriveMode = onOpenDriveMode,
-                        onOpenTowerLog = onOpenTowerLog,
-                        onOpenMiniWindow = onOpenMiniWindow,
-                        onOpenSamsungMenu = onOpenSamsungMenu,
-                        showBandSelection = settings.shizukuEnabled,
-                        activeTowerLabel = if (settings.privacyMode) null else activeTowerNote?.name,
-                        onOpenCountySpectrum = {
-                            showFccSpectrumSheet = true
-                            if (snapshot.networkOwner != null && !NetworkOwner.isForeign(snapshot.plmn)) onLoadFccSpectrum()
-                        },
-                        onOpenCellMapper = onOpenCellMapper,
-                        onOpenCopyLocation = {
-                            showCopyLocationSheet = true
-                        },
-                        onOpenTowerNote = {
-                            showTowerNoteSheet = true
-                        }
-                    )
                 }
             }
 
             item {
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
+    }
+
+    if (showToolsSheet) {
+        ToolsBottomSheet(
+            towerLogCount = towerLogCount,
+            onOpenDriveMode = onOpenDriveMode,
+            onOpenTowerLog = onOpenTowerLog,
+            onOpenMiniWindow = onOpenMiniWindow,
+            onOpenSamsungMenu = onOpenSamsungMenu,
+            showBandSelection = settings.shizukuEnabled,
+            onDismiss = { showToolsSheet = false }
+        )
     }
 
     if (showSettingsSheet) {
@@ -545,7 +560,7 @@ private fun MinimalCarrierSection(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggleExpand)
-            .padding(vertical = 12.dp)
+            .padding(vertical = 10.dp)
     ) {
         // Row 1: Huge Band + Spectrum on left | Calibrated Bars + Big RSRP on right
         Row(
@@ -628,12 +643,12 @@ private fun MinimalCarrierSection(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
 
         // Row 2: Signature razor-thin full-width gradient signal gauge
         GradientSignalBar(fraction = fraction)
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(7.dp))
 
         // Row 3: Clean inline RF channel specs (PCI omitted in Privacy Mode)
         val rfPairs = buildList {
@@ -644,7 +659,7 @@ private fun MinimalCarrierSection(
             }
         }
 
-        // Row 4: Tower identity + TAC + TA distance (Privacy Mode hides these, and can keep the tower ID)
+        // Row 4: Tower identity + TAC + TA distance (GCI/ECI live in the expandable drawer to avoid wrapping)
         val towerPairs = buildList {
             if (showTowerIds) {
                 if (cell.tech == NetworkTech.LTE && cell.enbId != null && cell.sectorId != null) {
@@ -656,9 +671,6 @@ private fun MinimalCarrierSection(
             if (!privacyMode) {
                 cell.tac?.let { add("TAC" to it.toString()) }
                 RfBandLookup.formatTimingAdvance(cell.timingAdvance)?.let { add("" to it) }
-                if (cell.tech == NetworkTech.LTE && cell.timingAdvance == null) {
-                    cell.cellId?.let { add("GCI" to String.format("%08X", it)) }
-                }
             }
         }
 
@@ -851,7 +863,7 @@ private fun CompactQualityGauge(
 }
 
 @Composable
-private fun GradientSignalBar(fraction: Float) {
+internal fun GradientSignalBar(fraction: Float) {
     val gradient = remember {
         Brush.horizontalGradient(
             colors = listOf(
@@ -865,7 +877,7 @@ private fun GradientSignalBar(fraction: Float) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(3.5.dp)
+            .height(3.dp)
             .clip(RoundedCornerShape(2.dp))
             .background(RfColors.SurfaceElevated)
     ) {
@@ -873,7 +885,7 @@ private fun GradientSignalBar(fraction: Float) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction)
-                    .height(3.5.dp)
+                    .height(3.dp)
                     .clip(RoundedCornerShape(2.dp))
                     .background(gradient)
             )
@@ -882,12 +894,12 @@ private fun GradientSignalBar(fraction: Float) {
 }
 
 @Composable
-private fun InlineTelemetryLine(pairs: List<Pair<String, String>>) {
+internal fun InlineTelemetryLine(pairs: List<Pair<String, String>>) {
     val styled = buildAnnotatedString {
         pairs.forEachIndexed { idx, (label, value) ->
             if (idx > 0) {
                 withStyle(SpanStyle(color = RfColors.Hairline)) {
-                    append("  •  ")
+                    append(" · ")
                 }
             }
             if (label.isNotEmpty()) {
@@ -918,8 +930,8 @@ private fun ActiveCarriersSection(
     onShowRecent: (Boolean) -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             CarrierText("Active carriers", RfColors.TextMuted)
@@ -1047,7 +1059,7 @@ private fun HiddenNrMinimalSection(signal: NrSignal?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -1107,7 +1119,7 @@ private fun EmptySignalSection(snapshot: CellularSnapshot) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 20.dp),
+            .padding(vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(
@@ -1139,7 +1151,7 @@ private fun MinimalNeighborsSection(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = neighbors.isNotEmpty(), onClick = onToggleExpand)
-            .padding(vertical = 12.dp)
+            .padding(vertical = 9.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1278,75 +1290,72 @@ private fun MinimalSimStrip(
     onSelectAutoSim: () -> Unit,
     onSelectSim: (Int) -> Unit
 ) {
-    val activeSlot = slots.firstOrNull { it.subscriptionId == activeSubId }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = RfColors.Background,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, RfColors.Hairline)
     ) {
-        FilterChip(
-            selected = isAutoSimMode,
-            onClick = onSelectAutoSim,
-            label = {
-                val suffix = if (isAutoSimMode && activeSlot != null) ": ${activeSlot.displayName}" else ""
-                Text(
-                    text = "Auto$suffix",
-                    fontSize = 11.sp,
-                    fontWeight = if (isAutoSimMode) FontWeight.Bold else FontWeight.Normal,
-                    fontFamily = FontFamily.Monospace
-                )
-            },
-            colors = FilterChipDefaults.filterChipColors(
-                containerColor = RfColors.Surface,
-                labelColor = RfColors.TextSecondary,
-                selectedContainerColor = RfColors.SaEmerald.copy(alpha = 0.16f),
-                selectedLabelColor = RfColors.SaBright
-            ),
-            border = FilterChipDefaults.filterChipBorder(
-                enabled = true,
+        val useScroll = slots.size > 2
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (useScroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SimSegment(
+                label = "Auto",
                 selected = isAutoSimMode,
-                borderColor = RfColors.Hairline,
-                selectedBorderColor = RfColors.SaEmerald.copy(alpha = 0.6f)
+                accentColor = RfColors.SaBright,
+                accentFill = RfColors.SaEmerald.copy(alpha = 0.16f),
+                onClick = onSelectAutoSim,
+                modifier = if (useScroll) Modifier else Modifier.weight(0.75f)
             )
-        )
-
-        slots.forEach { slot ->
-            val selected = !isAutoSimMode && slot.subscriptionId == activeSubId
-            FilterChip(
-                selected = selected,
-                onClick = { onSelectSim(slot.subscriptionId) },
-                leadingIcon = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_sim_card),
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp)
-                    )
-                },
-                label = {
-                    val dataTag = if (slot.isDefaultData) " • Data" else ""
-                    Text(
-                        text = "${slot.displayName}$dataTag",
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                },
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = RfColors.Surface,
-                    labelColor = RfColors.TextSecondary,
-                    iconColor = RfColors.TextSecondary,
-                    selectedContainerColor = RfColors.NsaCyan.copy(alpha = 0.16f),
-                    selectedLabelColor = RfColors.NsaCyan,
-                    selectedLeadingIconColor = RfColors.NsaCyan
-                ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
+            slots.forEach { slot ->
+                val selected = !isAutoSimMode && slot.subscriptionId == activeSubId
+                val dataTag = if (slot.isDefaultData) " · Data" else ""
+                SimSegment(
+                    label = "${slot.displayName}$dataTag",
                     selected = selected,
-                    borderColor = RfColors.Hairline,
-                    selectedBorderColor = RfColors.NsaCyan.copy(alpha = 0.6f)
+                    accentColor = RfColors.NsaCyan,
+                    accentFill = RfColors.NsaCyan.copy(alpha = 0.16f),
+                    onClick = { onSelectSim(slot.subscriptionId) },
+                    modifier = if (useScroll) Modifier else Modifier.weight(1f)
                 )
-            )
+            }
         }
+    }
+}
+
+@Composable
+private fun SimSegment(
+    label: String,
+    selected: Boolean,
+    accentColor: Color,
+    accentFill: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(28.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (selected) accentFill else Color.Transparent)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontFamily = FontFamily.Monospace,
+            color = if (selected) accentColor else RfColors.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -1468,7 +1477,7 @@ internal fun carrierRoleTag(
 }
 
 @Composable
-private fun SignalBarsIndicator(level: Int, color: Color) {
+internal fun SignalBarsIndicator(level: Int, color: Color) {
     val clamped = level.coerceIn(0, 4)
     Row(
         verticalAlignment = Alignment.Bottom,
@@ -1543,7 +1552,7 @@ private fun SettingsBottomSheet(
                         color = RfColors.TextPrimary
                     )
                     Text(
-                        text = "Hides PCI, TAC, eNB/gNB, Cell ID/GCI/NCI, Timing Advance distance, and neighbor PCIs",
+                        text = "Hides PCI, TAC, eNB/gNB, Cell ID/GCI/NCI, TA distance, neighbor PCIs, and Wi-Fi SSID/BSSID/IP",
                         fontSize = 12.sp,
                         color = RfColors.TextSecondary
                     )
@@ -1790,227 +1799,6 @@ private fun SettingsBottomSheet(
                     lineHeight = 15.sp
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun RfLookupToolsRow(
-    towerLogCount: Int,
-    traffic: TrafficProgress?,
-    onToggleTraffic: () -> Unit,
-    onLogTower: () -> Unit,
-    onOpenDriveMode: () -> Unit,
-    onOpenTowerLog: () -> Unit,
-    onOpenMiniWindow: (() -> Unit)?,
-    onOpenSamsungMenu: ((SamsungMenu) -> Unit)?,
-    showBandSelection: Boolean,
-    activeTowerLabel: String?,
-    onOpenCountySpectrum: () -> Unit,
-    onOpenCellMapper: () -> Unit,
-    onOpenCopyLocation: () -> Unit,
-    onOpenTowerNote: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedButton(
-                onClick = onOpenCountySpectrum,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, RfColors.NsaCyan.copy(alpha = 0.45f)),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = RfColors.Surface,
-                    contentColor = RfColors.NsaCyan
-                ),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_bandwatch_mark),
-                    contentDescription = null,
-                    tint = RfColors.NsaCyan,
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "County Spectrum",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            OutlinedButton(
-                onClick = onOpenCellMapper,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, RfColors.SaEmerald.copy(alpha = 0.45f)),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = RfColors.Surface,
-                    contentColor = RfColors.SaBright
-                ),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Place,
-                    contentDescription = null,
-                    tint = RfColors.SaBright,
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "CellMapper",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedButton(
-                onClick = onOpenCopyLocation,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, RfColors.Border),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = RfColors.Surface,
-                    contentColor = RfColors.TextPrimary
-                ),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.LocationOn,
-                    contentDescription = null,
-                    tint = RfColors.NsaCyan,
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Copy GPS",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            val hasLabel = !activeTowerLabel.isNullOrBlank()
-            OutlinedButton(
-                onClick = onOpenTowerNote,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(
-                    1.dp,
-                    if (hasLabel) RfColors.LteAmber.copy(alpha = 0.55f) else RfColors.Border
-                ),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = RfColors.Surface,
-                    contentColor = if (hasLabel) RfColors.LteAmber else RfColors.TextPrimary
-                ),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
-            ) {
-                Icon(
-                    imageVector = if (hasLabel) Icons.Rounded.Star else Icons.Rounded.Edit,
-                    contentDescription = null,
-                    tint = if (hasLabel) RfColors.LteAmber else RfColors.TextSecondary,
-                    modifier = Modifier.size(15.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = activeTowerLabel ?: "Tower Note",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            TextToolButton("Driving Mode", RfColors.TextPrimary, onOpenDriveMode, Modifier.weight(1f))
-            TextToolButton("Tower Log ($towerLogCount)", RfColors.TextPrimary, onOpenTowerLog, Modifier.weight(1f))
-            if (onOpenMiniWindow != null) {
-                TextToolButton("Mini Window", RfColors.TextPrimary, onOpenMiniWindow, Modifier.weight(1f))
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            TextToolButton(
-                text = traffic?.let { "Stop · ${it.megabytes} MB · ${it.mbps} Mbps" } ?: "Wake 5G (≤${TrafficBurst.MAX_MB} MB)",
-                color = if (traffic != null) RfColors.LteAmber else RfColors.TextPrimary,
-                onClick = onToggleTraffic,
-                modifier = Modifier.weight(1f)
-            )
-            if (onOpenSamsungMenu != null && !showBandSelection) {
-                TextToolButton(
-                    text = "Band Combos *#0011#",
-                    color = RfColors.TextPrimary,
-                    onClick = { onOpenSamsungMenu(SamsungMenu.NETWORK_INFO) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        if (onOpenSamsungMenu != null && showBandSelection) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                TextToolButton(
-                    text = "Band Combos *#0011#",
-                    color = RfColors.TextPrimary,
-                    onClick = { onOpenSamsungMenu(SamsungMenu.NETWORK_INFO) },
-                    modifier = Modifier.weight(1f)
-                )
-                TextToolButton(
-                    text = "Band Select *#2263#",
-                    color = RfColors.TextPrimary,
-                    onClick = { onOpenSamsungMenu(SamsungMenu.BAND_SELECTION) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        Button(
-            onClick = onLogTower,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = RfColors.LteAmber,
-                contentColor = RfColors.Background
-            ),
-            contentPadding = PaddingValues(vertical = 14.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Star,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = "Log Tower", fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

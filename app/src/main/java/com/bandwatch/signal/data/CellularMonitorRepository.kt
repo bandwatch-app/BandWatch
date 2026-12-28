@@ -138,6 +138,7 @@ class CellularMonitorRepository(
 
     val shizuku = ShizukuRadioReader(context)
     private val recentCarriers = RecentCarriers()
+    private val wifiMonitor = WifiMonitor(context)
 
     private val _snapshot = MutableStateFlow(CellularSnapshot())
     val snapshot: StateFlow<CellularSnapshot> = _snapshot.asStateFlow()
@@ -224,6 +225,7 @@ class CellularMonitorRepository(
         }
         registerGlobalSimSwitchListeners()
         registerMobileNetworkCallback()
+        wifiMonitor.start(onChange = { scope.launch { emitSnapshot() } })
         rebindIfTargetSimChanged(force = true)
         startPollingLoop()
         observeSettings()
@@ -235,6 +237,7 @@ class CellularMonitorRepository(
         settingsObserverJob?.cancel()
         settingsObserverJob = null
         shizuku.stop()
+        wifiMonitor.stop()
         unregisterPerSimCallbacks()
         unregisterGlobalSimSwitchListeners()
         mobileNetworkCallback?.let { runCatching { connectivityManager.unregisterNetworkCallback(it) } }
@@ -799,7 +802,8 @@ class CellularMonitorRepository(
             modemHidNrCellInNsa = resolution.modemHidNrCellInNsa,
             hiddenNrSignal = resolution.hiddenNrSignal,
             siteTypeBadge = siteClass?.badge,
-            siteTypeDetail = siteClass?.detail
+            siteTypeDetail = siteClass?.detail,
+            wifi = wifiMonitor.readCurrent()
         ).withRadioDetails(shizuku.detailsFor(activeSubId))
             .let { recentCarriers.addTo(it, SystemClock.elapsedRealtime()) }
     }

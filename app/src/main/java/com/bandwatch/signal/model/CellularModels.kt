@@ -243,7 +243,9 @@ data class CellularSnapshot(
     val recentChannels: List<RadioChannel> = emptyList(),
     val bearers: List<BearerQos> = emptyList(),
     val radioDetailsError: String? = null,
-    val radioDataNotes: List<String> = emptyList()
+    val radioDataNotes: List<String> = emptyList(),
+    /** Live Wi-Fi connection stats while connected to Wi-Fi, or null when disconnected. */
+    val wifi: WifiSnapshot? = null
 ) {
     val secondaryCell: CellSnapshot?
         get() = secondaryCells.firstOrNull()
