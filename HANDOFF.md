@@ -67,9 +67,11 @@
    - `ShizukuRadioReader` reads off the main thread for each active subscription, gives up on a connection after 10 seconds, and retries. **Tools → SIM QoS** shows both slots without changing the dashboard's selected SIM.
    - Shizuku must be started again after each reboot. That is a Shizuku limit without root.
    - `ServiceState.getCellBandwidths()` appears only as a tiny footnote under **About BandWatch** in Settings. On a real phone it showed just the LTE anchor's width, so do not feature it or present it as total bandwidth.
-6. **Root readings (`root/`):** **Settings → Read more using root** is off by default and starts an APK entry point through `su`. The root helper uses Android's per-subscription radio callbacks wherever available. It also discovers idle Linux WWAN AT ports and checks which active subscription each one serves. Subscriber identifiers stay inside the root helper and are used only to match each port to a SIM.
+6. **Root readings (`root/`):** **Settings → Read more using root (experimental)** is off by default, at the owner's request, and the app must work the same without it. It starts an APK entry point through `su`. The root helper uses Android's per-subscription radio callbacks wherever available. It also discovers idle Linux WWAN AT ports and checks which active subscription each one serves. Subscriber identifiers stay inside the root helper and are used only to match each port to a SIM.
    - Supported modems report serving bands via `+QENG="servingcell"`. BandWatch prefers those band readings and keeps additional carriers reported through Android. Shizuku remains an optional fallback and still opens Samsung's service menus.
    - **Tools → SIM QoS** shows AMBR only when a matched modem reports it through `+CGEQOSRDP` (LTE APN AMBR) or `+C5GQOSRDP` (5G session AMBR). AMBR support varies by modem and firmware.
+   - The **SIM QoS** row is hidden unless Shizuku or root readings are on.
+   - `ModemReadingCache` asks the modem at most every 15 seconds, or sooner when the SIMs or Android's carriers change. Android's own callbacks are still read every 3 seconds.
 7. **Dual-SIM cells:** `TelephonyManager.getAllCellInfo()` can return every SIM's cells. Use the per-SIM callbacks, and pass any `allCellInfo` result through `SimCellSelector.cellsForSim()`.
 
 ## Key Files

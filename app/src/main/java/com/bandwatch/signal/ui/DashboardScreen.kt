@@ -403,7 +403,10 @@ internal fun DashboardScreen(
             onOpenTowerLog = onOpenTowerLog,
             onOpenMiniWindow = onOpenMiniWindow,
             onOpenSamsungMenu = onOpenSamsungMenu,
-            onOpenQos = { showQosSheet = true },
+            // Without Shizuku or root there is nothing to show, so the row stays hidden.
+            onOpenQos = { showQosSheet = true }.takeIf {
+                settings.rootReadingsEnabled || (settings.shizukuEnabled && shizukuStatus != null)
+            },
             showBandSelection = settings.shizukuEnabled,
             onDismiss = { showToolsSheet = false }
         )
@@ -1033,9 +1036,9 @@ private fun RootReadingsSetting(enabled: Boolean, status: RootRadioStatus, onTog
     Column {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Read more using root", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = RfColors.TextPrimary)
+                Text("Read more using root (experimental)", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = RfColors.TextPrimary)
                 Text(
-                    "Uses su to read bands and SIM QoS when the phone exposes them.",
+                    "Only for phones that are already rooted. Reads bands, QCI and AMBR where the phone reports them.",
                     fontSize = 12.sp,
                     color = RfColors.TextSecondary
                 )

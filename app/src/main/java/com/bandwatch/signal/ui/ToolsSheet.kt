@@ -358,7 +358,7 @@ internal fun ToolsBottomSheet(
     onOpenTowerLog: () -> Unit,
     onOpenMiniWindow: (() -> Unit)?,
     onOpenSamsungMenu: ((SamsungMenu) -> Unit)?,
-    onOpenQos: () -> Unit,
+    onOpenQos: (() -> Unit)?,
     showBandSelection: Boolean,
     onDismiss: () -> Unit
 ) {
@@ -389,7 +389,7 @@ internal fun ToolsSheetContent(
     onOpenTowerLog: () -> Unit,
     onOpenMiniWindow: (() -> Unit)?,
     onOpenSamsungMenu: ((SamsungMenu) -> Unit)?,
-    onOpenQos: () -> Unit,
+    onOpenQos: (() -> Unit)?,
     showBandSelection: Boolean,
     onDismiss: () -> Unit
 ) {
@@ -446,16 +446,18 @@ internal fun ToolsSheetContent(
                 )
             }
 
-            ToolSheetRow(
-                iconRes = R.drawable.ic_tune,
-                iconTint = RfColors.NsaCyan,
-                title = "SIM QoS",
-                subtitle = "QCI and 5QI by SIM",
-                onClick = {
-                    onDismiss()
-                    onOpenQos()
-                }
-            )
+            if (onOpenQos != null) {
+                ToolSheetRow(
+                    iconRes = R.drawable.ic_tune,
+                    iconTint = RfColors.NsaCyan,
+                    title = "SIM QoS",
+                    subtitle = "QCI and 5QI by SIM",
+                    onClick = {
+                        onDismiss()
+                        onOpenQos()
+                    }
+                )
+            }
 
             if (onOpenSamsungMenu != null) {
                 HorizontalDivider(

@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import com.bandwatch.signal.model.RadioDetails
@@ -18,6 +19,7 @@ import kotlin.system.exitProcess
 internal object RootRadioMain {
     const val REPLY_PREFIX = "BANDWATCH_RADIO "
     const val READY = "ready"
+    private val modemCache = ModemReadingCache(SystemClock::elapsedRealtime)
 
     @JvmStatic
     @Suppress("DEPRECATION")
@@ -75,7 +77,9 @@ internal object RootRadioMain {
             runCatching { framework?.forSubscription(subId)?.subscriberId }.getOrNull()
                 ?.takeIf { it.isNotBlank() }?.let { subId to it }
         }.toMap()
-        val modem = runCatching { ModemAtPort.read(subscribers) }.getOrDefault(emptyMap())
+        val modem = modemCache.get(subscribers to android.map { it.channels }) {
+            runCatching { ModemAtPort.read(subscribers) }.getOrDefault(emptyMap())
+        }
         return JSONObject().apply {
             subIds.forEachIndexed { index, subId ->
                 val fallback = android.getOrNull(index) ?: RadioDetails()

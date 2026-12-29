@@ -17,9 +17,12 @@ internal class PrivilegedTelephony(base: Context) {
     } else {
         PrivilegedContext(base)
     }
-    private val constructor = TelephonyManager::class.java
-        .getDeclaredConstructor(Context::class.java, Int::class.javaPrimitiveType)
-        .apply { isAccessible = true }
+    // Looked up on first use, so a phone without it reports an error instead of losing the whole helper.
+    private val constructor by lazy {
+        TelephonyManager::class.java
+            .getDeclaredConstructor(Context::class.java, Int::class.javaPrimitiveType)
+            .apply { isAccessible = true }
+    }
 
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

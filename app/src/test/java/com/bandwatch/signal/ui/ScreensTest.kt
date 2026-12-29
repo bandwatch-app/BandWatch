@@ -231,6 +231,14 @@ class ScreensTest {
     }
 
     @Test
+    fun toolsHidesQosWithoutShizukuOrRoot() {
+        show("tools_without_qos") { Dashboard(snapshot = cricket) }
+        compose.onNodeWithText("Tools").performClick()
+        compose.onNodeWithText("Driving Mode").assertIsDisplayed()
+        compose.onNodeWithText("SIM QoS").assertDoesNotExist()
+    }
+
+    @Test
     fun toolsShowsQosUnderTheCorrectSimSlot() {
         show("dashboard_qos_entry") {
             Dashboard(
