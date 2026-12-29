@@ -1839,7 +1839,7 @@ private fun SettingsBottomSheet(
                             lineHeight = 15.sp
                         )
                         Text(
-                            text = "Market vendor is who makes most of the radios in your area, from market maps and field reports. It's approximate, and isn't read from your tower.",
+                            text = "Market vendor is who makes most of the radios in your area. It's approximate, and isn't read from your tower. Based on a map by u/ArtisticComplaint3 on r/cellmapper.",
                             fontSize = 10.sp,
                             color = RfColors.TextMuted,
                             lineHeight = 13.sp
