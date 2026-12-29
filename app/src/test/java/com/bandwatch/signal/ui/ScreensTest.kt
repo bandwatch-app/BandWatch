@@ -47,6 +47,7 @@ import com.bandwatch.signal.model.CellSnapshot
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.DuplexMode
+import com.bandwatch.signal.model.ModemQosContext
 import com.bandwatch.signal.model.NetworkTech
 import com.bandwatch.signal.model.RadioChannel
 import com.bandwatch.signal.model.RadioDetails
@@ -55,6 +56,7 @@ import com.bandwatch.signal.model.WifiSnapshot
 import com.bandwatch.signal.model.withConnectionWidth
 import com.bandwatch.signal.model.withRadioDetails
 import com.bandwatch.signal.rf.DataSession
+import com.bandwatch.signal.root.RootRadioStatus
 import com.bandwatch.signal.shizuku.SamsungMenu
 import com.bandwatch.signal.shizuku.ShizukuStatus
 import com.bandwatch.signal.ui.theme.BandWatchTheme
@@ -62,6 +64,7 @@ import com.bandwatch.signal.ui.theme.RfColors
 import com.bandwatch.signal.util.TowerLookupHelper
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -156,6 +159,9 @@ class ScreensTest {
         onToggleTraffic: () -> Unit = {},
         onTogglePrivacyMode: (Boolean) -> Unit = {},
         onShowRecentCarriers: (Boolean) -> Unit = {},
+        simRadioDetails: Map<Int, RadioDetails> = emptyMap(),
+        rootStatus: RootRadioStatus = RootRadioStatus.OFF,
+        shizukuStatus: ShizukuStatus? = ShizukuStatus.CONNECTED.takeIf { simRadioDetails.isNotEmpty() },
         onSamsung: (SamsungMenu) -> Unit = {}
     ) {
         DashboardScreen(
@@ -183,7 +189,9 @@ class ScreensTest {
             onToggleKeepScreenOn = {},
             onTogglePrivacyMode = onTogglePrivacyMode,
             onToggleTowerIdsInPrivacyMode = {},
-            shizukuStatus = null,
+            shizukuStatus = shizukuStatus,
+            simRadioDetails = simRadioDetails,
+            rootRadioStatus = rootStatus,
             onShowRecentCarriers = onShowRecentCarriers,
             onToggleShizuku = {},
             onAllowShizuku = {},
@@ -195,6 +203,127 @@ class ScreensTest {
             onOpenExternalUrl = {},
             onCopyText = { _, _, _ -> }
         )
+    }
+
+    @Test
+    fun rootQosShowsOnlyReportedAmbrAndNeverAsksForAPort() {
+        show("root_qos_entry") {
+            Dashboard(
+                snapshot = cricket.copy(
+                    simSlots = listOf(
+                        SimSlotInfo(42, 0, "One", "Carrier one", isDefaultData = false),
+                        SimSlotInfo(7, 1, "Two", "Carrier two", isDefaultData = true)
+                    )
+                ),
+                rootStatus = RootRadioStatus.CONNECTED,
+                settings = AppSettings(rootReadingsEnabled = true),
+                simRadioDetails = mapOf(
+                    42 to RadioDetails(modemQos = listOf(ModemQosContext(1, false, 8, 100_000, null))),
+                    7 to RadioDetails(modemQos = listOf(ModemQosContext(1, true, 9, null, null)))
+                )
+            )
+        }
+        compose.onNodeWithText("Tools").performClick()
+        compose.onNodeWithText("SIM QoS").performClick()
+        compose.onNodeWithText("APN AMBR · DL 100000 kbps").assertIsDisplayed()
+        compose.onNodeWithText("Context 1 · 5QI 9").assertIsDisplayed()
+        compose.onNodeWithText("Session AMBR", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Modem AT port").assertDoesNotExist()
+    }
+
+    @Test
+    fun toolsHidesQosWithoutShizukuOrRoot() {
+        show("tools_without_qos") { Dashboard(snapshot = cricket) }
+        compose.onNodeWithText("Tools").performClick()
+        compose.onNodeWithText("Driving Mode").assertIsDisplayed()
+        compose.onNodeWithText("SIM QoS").assertDoesNotExist()
+    }
+
+    @Test
+    fun toolsHidesWhatShizukuCannotGiveRightNow() {
+        var status by mutableStateOf(ShizukuStatus.NOT_RUNNING)
+        show("tools_shizuku_not_running") {
+            Dashboard(
+                snapshot = cricket,
+                settings = AppSettings(shizukuEnabled = true),
+                // Connected, but this phone reports no QCI, like the Samsungs tested so far.
+                simRadioDetails = if (status == ShizukuStatus.CONNECTED) {
+                    mapOf(7 to RadioDetails(channels = listOf(RadioChannel(NetworkTech.LTE, true, 2, 20_000, 1100))))
+                } else {
+                    emptyMap()
+                },
+                shizukuStatus = status
+            )
+        }
+        compose.onNodeWithText("Tools").performClick()
+        compose.onNodeWithText("Driving Mode").assertIsDisplayed()
+        compose.onNodeWithText("SIM QoS").assertDoesNotExist()
+        compose.onNodeWithText("Band Select *#2263#").assertDoesNotExist()
+        compose.onNodeWithText("Shizuku", substring = true).assertDoesNotExist()
+        status = ShizukuStatus.CONNECTED
+        compose.onNodeWithText("Band Select *#2263#").assertIsDisplayed()
+        compose.onNodeWithText("SIM QoS").assertDoesNotExist()
+    }
+
+    @Test
+    fun labsSaysWhatNeedsShizukuOrRoot() {
+        val bandsOnly = listOf(RadioDetails(channels = listOf(RadioChannel(NetworkTech.LTE, true, 2, 20_000, 1100))))
+        val samsung = labsFeatures(bandsOnly, ShizukuStatus.CONNECTED, RootRadioStatus.OFF, hasSamsungMenus = true)
+        assertEquals(
+            listOf("Always on", "Working now", "Not reported by this phone so far", "Not connected", "Ready"),
+            samsung.map { it.status }
+        )
+        val rooted = labsFeatures(
+            listOf(RadioDetails(modemQos = listOf(ModemQosContext(1, false, 8, 100_000, null)))),
+            null, RootRadioStatus.CONNECTED, hasSamsungMenus = false
+        )
+        assertEquals(listOf(true, false, true, true), rooted.map { it.works })
+        show("labs") {
+            Surface(color = RfColors.Surface, contentColor = RfColors.TextPrimary) {
+                LabsContent(
+                    AppSettings(shizukuEnabled = true), samsung, ShizukuStatus.CONNECTED, {}, {}, {},
+                    RootRadioStatus.OFF, {}
+                )
+            }
+        }
+        compose.onNodeWithText("QCI / 5QI for each SIM").assertIsDisplayed()
+        compose.onNodeWithText("Read more using root").assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsOpensLabs() {
+        show("settings_labs") { Dashboard(snapshot = cricket) }
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Read more", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Labs (experimental)").performClick()
+        compose.onNodeWithText("Read more using root").assertExists()
+    }
+
+    @Test
+    fun toolsShowsQosUnderTheCorrectSimSlot() {
+        show("dashboard_qos_entry") {
+            Dashboard(
+                snapshot = cricket.copy(
+                    simSlots = listOf(
+                        SimSlotInfo(42, 0, "One", "Carrier one", isDefaultData = false),
+                        SimSlotInfo(7, 1, "Two", "Carrier two", isDefaultData = true)
+                    ),
+                    activeSubId = 7
+                ),
+                settings = AppSettings(shizukuEnabled = true),
+                simRadioDetails = mapOf(
+                    7 to RadioDetails(bearers = listOf(BearerQos(false, 9, true))),
+                    42 to RadioDetails(bearers = listOf(BearerQos(false, 8, false)))
+                )
+            )
+        }
+        compose.onNodeWithText("Tools").performClick()
+        compose.onNodeWithText("SIM QoS").performClick()
+        compose.onNodeWithText("Mobile data · QCI 8").assertIsDisplayed()
+        compose.onNodeWithText("Mobile data · 5QI 9").assertIsDisplayed()
+        val secondSimTop = bounds("SIM 2 · Data").single().top
+        assertTrue(bounds("Mobile data · QCI 8").single().bottom < secondSimTop)
+        assertTrue(bounds("Mobile data · 5QI 9").single().top > secondSimTop)
     }
 
     private val cricket = hiddenNr.copy(
@@ -227,7 +356,8 @@ class ScreensTest {
         // The carrier shares the mode's line, and the details toggle shares each band's last line.
         assertEquals(bounds("5G NSA").single().center.y, bounds("cricket • AT&T 310-410").single().center.y, 6f)
         val toggles = bounds("RSRQ/SINR")
-        val lines = bounds("5xCA 10+20+10+10+15 MHz") + bounds("DL 1980.0 MHz · EARFCN 1100")
+        // The widths are the 4G carriers', so they go on the 4G band and not on n77, which is listed first.
+        val lines = bounds("DL 3840.0 MHz · NR-ARFCN 656000") + bounds("5xCA 10+20+10+10+15 MHz")
         assertEquals(2, toggles.size)
         assertEquals(2, lines.size)
         toggles.zip(lines).forEach { (toggle, line) -> assertEquals(line.center.y, toggle.center.y, 8f) }
@@ -324,7 +454,13 @@ class ScreensTest {
     @Test
     fun shizukuAddsBandSelectionInToolsSheet() {
         val opened = mutableListOf<SamsungMenu>()
-        show("dash_shizuku_menus") { Dashboard(cricket, settings = AppSettings(shizukuEnabled = true)) { opened += it } }
+        show("dash_shizuku_menus") { 
+            Dashboard(
+                cricket,
+                settings = AppSettings(shizukuEnabled = true),
+                shizukuStatus = ShizukuStatus.CONNECTED
+            ) { opened += it }
+        }
         compose.onNodeWithText("Tools").performClick()
         compose.onNodeWithText("Band Combos *#0011#").performClick()
         compose.onNodeWithText("Tools").performClick()
@@ -343,6 +479,7 @@ class ScreensTest {
                         onOpenTowerLog = {},
                         onOpenMiniWindow = {},
                         onOpenSamsungMenu = {},
+                        onOpenQos = {},
                         showBandSelection = true,
                         onDismiss = {}
                     )

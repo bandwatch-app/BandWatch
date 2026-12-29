@@ -34,10 +34,12 @@ import com.bandwatch.signal.model.RecentCarriers
 import com.bandwatch.signal.model.SimSlotInfo
 import com.bandwatch.signal.model.withConnectionWidth
 import com.bandwatch.signal.model.withRadioDetails
+import com.bandwatch.signal.model.withFallback
 import com.bandwatch.signal.rf.DataSession
 import com.bandwatch.signal.rf.NetworkModeResolver
 import com.bandwatch.signal.rf.NetworkOwner
 import com.bandwatch.signal.shizuku.ShizukuRadioReader
+import com.bandwatch.signal.root.RootRadioReader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -137,6 +139,7 @@ class CellularMonitorRepository(
     private var globalListenersRegistered = false
 
     val shizuku = ShizukuRadioReader(context)
+    internal val rootRadio = RootRadioReader(context)
     private val recentCarriers = RecentCarriers()
     private val wifiMonitor = WifiMonitor(context)
 
@@ -237,6 +240,7 @@ class CellularMonitorRepository(
         settingsObserverJob?.cancel()
         settingsObserverJob = null
         shizuku.stop()
+        rootRadio.stop()
         wifiMonitor.stop()
         unregisterPerSimCallbacks()
         unregisterGlobalSimSwitchListeners()
@@ -294,13 +298,32 @@ class CellularMonitorRepository(
         settingsObserverJob?.cancel()
         settingsObserverJob = scope.launch {
             var lastInterval = settingsStore.settings.value.refreshIntervalSeconds
+            var lastRootEnabled: Boolean? = null
             settingsStore.settings.collect { settings ->
                 if (settings.refreshIntervalSeconds != lastInterval && activeClients.get() > 0) {
                     lastInterval = settings.refreshIntervalSeconds
                     startPollingLoop()
                 }
+                if (settings.rootReadingsEnabled != lastRootEnabled) {
+                    lastRootEnabled = settings.rootReadingsEnabled
+                    synchronized(this@CellularMonitorRepository) {
+                        if (!isActive || activeClients.get() == 0) return@collect
+                        if (settings.rootReadingsEnabled) {
+                            rootRadio.start(
+                                subIds = { loadSimSlots().map { it.subscriptionId } },
+                                onChange = ::emitSnapshot
+                            )
+                        } else {
+                            rootRadio.stop()
+                            emitSnapshot()
+                        }
+                    }
+                }
                 if (settings.shizukuEnabled && ShizukuRadioReader.isSupported) {
-                    shizuku.start(subId = { activeSubId }, onChange = ::emitSnapshot)
+                    shizuku.start(
+                        subIds = { loadSimSlots().map { it.subscriptionId }.ifEmpty { listOf(activeSubId) } },
+                        onChange = ::emitSnapshot
+                    )
                 } else {
                     shizuku.stop()
                 }
@@ -804,7 +827,11 @@ class CellularMonitorRepository(
             siteTypeBadge = siteClass?.badge,
             siteTypeDetail = siteClass?.detail,
             wifi = wifiMonitor.readCurrent()
-        ).withRadioDetails(shizuku.detailsFor(activeSubId))
+        ).withRadioDetails(
+            shizuku.detailsFor(activeSubId).let { fallback ->
+                rootRadio.details.value[activeSubId]?.withFallback(fallback) ?: fallback
+            }
+        )
             .let { recentCarriers.addTo(it, SystemClock.elapsedRealtime()) }
     }
 

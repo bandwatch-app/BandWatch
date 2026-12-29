@@ -358,6 +358,7 @@ internal fun ToolsBottomSheet(
     onOpenTowerLog: () -> Unit,
     onOpenMiniWindow: (() -> Unit)?,
     onOpenSamsungMenu: ((SamsungMenu) -> Unit)?,
+    onOpenQos: (() -> Unit)?,
     showBandSelection: Boolean,
     onDismiss: () -> Unit
 ) {
@@ -374,6 +375,7 @@ internal fun ToolsBottomSheet(
             onOpenTowerLog = onOpenTowerLog,
             onOpenMiniWindow = onOpenMiniWindow,
             onOpenSamsungMenu = onOpenSamsungMenu,
+            onOpenQos = onOpenQos,
             showBandSelection = showBandSelection,
             onDismiss = onDismiss
         )
@@ -387,6 +389,7 @@ internal fun ToolsSheetContent(
     onOpenTowerLog: () -> Unit,
     onOpenMiniWindow: (() -> Unit)?,
     onOpenSamsungMenu: ((SamsungMenu) -> Unit)?,
+    onOpenQos: (() -> Unit)?,
     showBandSelection: Boolean,
     onDismiss: () -> Unit
 ) {
@@ -443,6 +446,19 @@ internal fun ToolsSheetContent(
                 )
             }
 
+            if (onOpenQos != null) {
+                ToolSheetRow(
+                    iconRes = R.drawable.ic_tune,
+                    iconTint = RfColors.NsaCyan,
+                    title = "SIM QoS",
+                    subtitle = "QCI and 5QI by SIM",
+                    onClick = {
+                        onDismiss()
+                        onOpenQos()
+                    }
+                )
+            }
+
             if (onOpenSamsungMenu != null) {
                 HorizontalDivider(
                     color = RfColors.Hairline,
@@ -492,7 +508,7 @@ private fun ToolsSectionHeader(label: String) {
 }
 
 @Composable
-private fun ToolSheetRow(
+internal fun ToolSheetRow(
     @DrawableRes iconRes: Int,
     iconTint: Color,
     title: String,

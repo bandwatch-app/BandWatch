@@ -12,8 +12,8 @@ android {
         applicationId = "com.bandwatch.signal"
         minSdk = 29
         targetSdk = 35
-        versionCode = 41
-        versionName = "2.7.0"
+        versionCode = 43
+        versionName = "2.7.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

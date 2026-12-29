@@ -4,7 +4,7 @@
 
 ## Current Release
 - **App:** BandWatch (`com.bandwatch.signal`)
-- **Version:** `v2.7.0` (`versionCode = 41`)
+- **Version:** `v2.7.2` (`versionCode = 43`)
 - **Stack:** Kotlin 2.0.21, AGP 8.6.1, Gradle 8.8, Jetpack Compose BOM `2024.10.01`, `minSdk = 29`, `compileSdk = 35`, `targetSdk = 35`.
 - **Target GitHub Repo:** `https://github.com/bandwatch-app/BandWatch`. Keep personal details, employer names and private links out of this repo.
 
@@ -26,7 +26,7 @@
    - **Tower ID** (`eNB`, or `gNB` on SA) follows the frequency in the notification (`StatusText.kt`). gNB IDs are 22 bits on Verizon and 24 elsewhere. NSA reports only the 4G tower. AT&T's length is unconfirmed.
    - **Market vendor** (`MarketVendors.kt`): a small line under the mode, such as `Market vendor: Samsung`, plus the Tower Log and its CSV. It comes from the county and network owner through `app/src/main/assets/market_vendors.tsv`, which can be edited by hand: a state row, then the counties that differ. The counties were read off a map the owner supplied in December 2026, so edges are estimates. Phones can't read a tower's vendor, so never present it as the connected tower's. It stays in Privacy Mode, without the county name. Its county lookup is offline.
    - **Notification frequency** is in GHz (`2.355 GHz`), except below 1 GHz.
-   - **Carrier widths** come from `ServiceState.getCellBandwidths()`, which has no band names. The first card shows them (`5xCA 10+20+10+10+15 MHz`) only when there are two or more. A single width that LTE allows is the 4G anchor's, so it shows beside that band's name (`AWS-3 • 15 MHz`) when the cell itself has none.
+   - **Carrier widths** come from `ServiceState.getCellBandwidths()`, which has no band names. The main cell's card shows them (`5xCA 10+20+10+10+15 MHz`) only when there are two or more. On NSA that is the 4G anchor, never the 5G band, and they are hidden if a width LTE does not allow is mixed in. A single width that LTE allows is the 4G anchor's, so it shows beside that band's name (`AWS-3 • 15 MHz`) when the cell itself has none.
    - **Mini Window** (`PipScreen.kt`) is Android's picture-in-picture, opened from the dashboard's **Tools** sheet. It shows up to two bands, with 5G first, and follows Privacy Mode. Android gives apps no 5G channel width, so it shows the 5G frequency and SINR instead.
    - **Wi-Fi Calling (IWLAN)** shows only when Android's data network type is IWLAN while cellular also works. Do not use Wi-Fi registration for it: phones register over Wi-Fi with Wi-Fi Calling off, which put the label on the wrong SIM before `v2.6.12`. Apps can't read the Wi-Fi Calling setting.
    - **No iOS Field Test metadata block:** User explicitly rejected `RAT`, `Network Capabilities`, duplicate `PLMN`, `Bundle`, and `Bundle Version` rows—do not re-add them.
@@ -64,10 +64,16 @@
    - Samsungs may report the 4G bands without widths, or a 5G carrier with no details. Show `--` for those, and a total only when every carrier has a width. If 5G is on but not listed, the total says it covers 4G only.
    - `ShizukuRadioService` runs as the shell user and uses Android's own `TelephonyCallback`s. Do not go back to parsing `dumpsys` text, which had no stable format and mixed up SIMs (removed in `v2.5.0`).
    - Samsungs stop listing the extra 4G carriers once 5G connects. `RecentCarriers` keeps them, dimmed, for 10 minutes on the same main cell, and never adds them to the total.
-   - `ShizukuRadioReader` reads off the main thread for one SIM, gives up on a connection after 10 seconds, and retries.
+   - `ShizukuRadioReader` reads off the main thread for each active subscription, gives up on a connection after 10 seconds, and retries. **Tools → SIM QoS** shows both slots without changing the dashboard's selected SIM.
    - Shizuku must be started again after each reboot. That is a Shizuku limit without root.
    - `ServiceState.getCellBandwidths()` appears only as a tiny footnote under **About BandWatch** in Settings. On a real phone it showed just the LTE anchor's width, so do not feature it or present it as total bandwidth.
-6. **Dual-SIM cells:** `TelephonyManager.getAllCellInfo()` can return every SIM's cells. Use the per-SIM callbacks, and pass any `allCellInfo` result through `SimCellSelector.cellsForSim()`.
+6. **Root readings (`root/`):** **Settings → Labs → Read more using root** is off by default, at the owner's request, and the app must work the same without it. It starts an APK entry point through `su`. The root helper uses Android's per-subscription radio callbacks wherever available. It also discovers idle Linux WWAN AT ports and checks which active subscription each one serves. Subscriber identifiers stay inside the root helper and are used only to match each port to a SIM.
+   - Supported modems report serving bands via `+QENG="servingcell"`. BandWatch prefers those band readings and keeps additional carriers reported through Android. Shizuku remains an optional fallback and still opens Samsung's service menus.
+   - **Tools → SIM QoS** shows AMBR only when a matched modem reports it through `+CGEQOSRDP` (LTE APN AMBR) or `+C5GQOSRDP` (5G session AMBR). AMBR support varies by modem and firmware.
+   - The **SIM QoS** row is hidden until a SIM really reports a QCI, 5QI or AMBR. **Band Select** is hidden unless Shizuku is connected. The owner does not want Shizuku or root mentioned outside Labs when they are not in use.
+   - **Labs** (`LabsSheet.kt`, opened from Settings) holds both switches and lists what needs nothing extra, Shizuku or root, with its live status. Put new Shizuku or root features there.
+   - `ModemReadingCache` asks the modem at most every 15 seconds, or sooner when the SIMs or Android's carriers change. Android's own callbacks are still read every 3 seconds.
+7. **Dual-SIM cells:** `TelephonyManager.getAllCellInfo()` can return every SIM's cells. Use the per-SIM callbacks, and pass any `allCellInfo` result through `SimCellSelector.cellsForSim()`.
 
 ## Key Files
 - `app/src/main/java/com/bandwatch/signal/ui/DashboardScreen.kt` — Main UI, carrier hero cards, Settings sheet.

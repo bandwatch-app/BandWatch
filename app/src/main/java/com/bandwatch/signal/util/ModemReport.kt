@@ -53,14 +53,14 @@ object ModemReport {
         if (snapshot.channels.isNotEmpty() || snapshot.bearers.isNotEmpty()) {
             snapshot.channels.forEach {
                 add(
-                    "Shizuku carrier: ${it.tech.shortLabel} band ${it.bandNumber.orDash()}, " +
+                    "Radio carrier: ${it.tech.shortLabel} band ${it.bandNumber.orDash()}, " +
                         "channel ${it.channelNumber.orDash()}, width ${it.widthKhz.orDash()} kHz"
                 )
             }
-            add("Shizuku QCI: ${snapshot.qciLabel ?: "none"}")
+            add("Radio QCI: ${snapshot.qciLabel ?: "none"}")
         }
-        snapshot.radioDataNotes.forEach { add("Shizuku data: $it") }
-        snapshot.radioDetailsError?.let { add("Shizuku error: $it") }
+        snapshot.radioDataNotes.forEach { add("Radio data: $it") }
+        snapshot.radioDetailsError?.let { add("Radio details error: $it") }
         snapshot.wifi?.let { w ->
             val parts = listOfNotNull(
                 w.standardLabel,

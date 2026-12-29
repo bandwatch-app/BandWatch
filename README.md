@@ -1,6 +1,6 @@
 # BandWatch
 
-**See which 4G and 5G bands your Android phone is really using.** No root, no ads, no account.
+**See which 4G and 5G bands your Android phone is really using.** No root needed, no ads, no account.
 
 [**Download the latest APK**](https://github.com/bandwatch-app/BandWatch/releases/latest/download/BandWatch.apk) · [Release notes](https://github.com/bandwatch-app/BandWatch/releases)
 
@@ -19,6 +19,9 @@ Requires Android 10 or newer. Your phone may ask you to allow installs from your
 - **Driving Mode:** large band and signal for a phone on a car mount, with one big **Log Tower** button.
 - **Mini Window:** live band, signal and width in a floating window over your other apps.
 - **Shizuku on Pixels and Samsungs (optional):** names each band in use, with its width and QCI. Samsungs can leave some of it out. Needs Android 12 or newer.
+- **Root (optional, experimental):** on phones that are already rooted, a switch in **Settings → Labs** reads bands and QCI without Shizuku. It adds AMBR on the few phones whose modem reports it. Off by default.
+- **SIM QoS:** shows the QCI or 5QI of each SIM. It appears in Tools only when Shizuku or root is on and the phone reports one.
+- **Labs:** a list in Settings of what needs nothing extra, what needs Shizuku and what needs root, and what is working on your phone right now.
 - **Tower Log:** each entry saves the time, GPS spot, maps link, carrier, bands, signal and eNB/gNB. Save or share it as a CSV.
 - **Live Wi-Fi stats:** when connected to Wi-Fi, shows the generation (`Wi-Fi 4/5/6/6E/7`), band and channel width, SSID, link speed, RSSI, channel, frequency and IP, with TX/RX, security, gateway and BSSID inside an expandable drawer.
 - **Tower notes and CellMapper links:** label the towers you know and look up the rest.

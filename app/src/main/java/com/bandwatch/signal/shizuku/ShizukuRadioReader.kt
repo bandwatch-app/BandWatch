@@ -34,8 +34,6 @@ enum class ShizukuStatus(val label: String) {
 /** Optional link to [ShizukuRadioService]. The app works the same without it. */
 class ShizukuRadioReader(private val context: Context) {
 
-    private class Reading(val subId: Int, val details: RadioDetails, val atMs: Long)
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
 
@@ -43,7 +41,10 @@ class ShizukuRadioReader(private val context: Context) {
     private var service: IShizukuRadioService? = null
 
     @Volatile
-    private var reading: Reading? = null
+    private var readAtMs = 0L
+
+    private val _radioDetails = MutableStateFlow<Map<Int, RadioDetails>>(emptyMap())
+    val radioDetails = _radioDetails.asStateFlow()
 
     /** Why the last Samsung menu didn't open, for the modem report. */
     @Volatile
@@ -70,25 +71,26 @@ class ShizukuRadioReader(private val context: Context) {
 
         override fun onServiceDisconnected(name: ComponentName?) {
             service = null
+            _radioDetails.value = emptyMap()
         }
     }
 
     /** Reads once a second until [stop]. [onChange] runs when the answer differs from the last one. */
     @Synchronized
-    fun start(subId: () -> Int, onChange: () -> Unit) {
+    fun start(subIds: () -> List<Int>, onChange: () -> Unit) {
         if (job?.isActive == true) return
         _status.value = ShizukuStatus.CONNECTING
         job = scope.launch {
             while (isActive) {
-                val before = reading?.details
-                val next = runCatching { step(subId()) }.getOrElse {
+                val before = _radioDetails.value
+                val next = runCatching { step(subIds().filter { it >= 0 }.distinct()) }.getOrElse {
                     service = null
                     ShizukuStatus.CONNECTING
                 }
                 if (!isActive) break
                 _status.value = next
-                if (next != ShizukuStatus.CONNECTED) reading = null
-                if (reading?.details != before) onChange()
+                if (next != ShizukuStatus.CONNECTED) _radioDetails.value = emptyMap()
+                if (_radioDetails.value != before) onChange()
                 delay(READ_INTERVAL_MS)
             }
         }
@@ -99,15 +101,14 @@ class ShizukuRadioReader(private val context: Context) {
         job?.cancel()
         job = null
         if (service != null || bindingSinceMs != null) unbind()
-        reading = null
+        _radioDetails.value = emptyMap()
         retryAtMs = 0
         _status.value = ShizukuStatus.OFF
     }
 
     /** The latest answer for this SIM, or null when there is none or it has gone stale. */
-    fun detailsFor(subId: Int): RadioDetails? = reading
-        ?.takeIf { it.subId == subId && SystemClock.elapsedRealtime() - it.atMs < STALE_MS }
-        ?.details
+    fun detailsFor(subId: Int): RadioDetails? = _radioDetails.value[subId]
+        ?.takeIf { SystemClock.elapsedRealtime() - readAtMs < STALE_MS }
         ?.let { it.copy(error = it.error ?: menuError) }
 
     /** Opens one of Samsung's screens directly. False when that didn't work, so the dialer is needed. */
@@ -143,7 +144,7 @@ class ShizukuRadioReader(private val context: Context) {
     private fun isAllowed() =
         !Shizuku.isPreV11() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
 
-    private fun step(subId: Int): ShizukuStatus {
+    private fun step(subIds: List<Int>): ShizukuStatus {
         if (!Shizuku.pingBinder()) {
             service = null
             bindingSinceMs = null
@@ -152,8 +153,12 @@ class ShizukuRadioReader(private val context: Context) {
         if (!isAllowed()) return ShizukuStatus.NEEDS_PERMISSION
         val connected = service ?: return connect()
         bindingSinceMs = null
-        if (subId >= 0) {
-            reading = Reading(subId, RadioDetails.fromJson(connected.read(subId)), SystemClock.elapsedRealtime())
+        val details = connected.readSubscriptions(subIds.toIntArray()).map(RadioDetails::fromJson)
+        synchronized(this) {
+            if (connected == service) {
+                readAtMs = SystemClock.elapsedRealtime()
+                _radioDetails.value = subIds.zip(details).toMap()
+            }
         }
         return ShizukuStatus.CONNECTED
     }

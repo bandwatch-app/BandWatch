@@ -23,6 +23,7 @@ import com.bandwatch.signal.model.AppSettings
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.StatusBarIconMode
 import com.bandwatch.signal.service.SignalMonitorService
+import com.bandwatch.signal.model.withFallback
 import com.bandwatch.signal.shizuku.SamsungMenu
 import com.bandwatch.signal.shizuku.ShizukuStatus
 import com.bandwatch.signal.util.GeoFix
@@ -55,6 +56,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val snapshot: StateFlow<CellularSnapshot> = repository.snapshot
     val settings: StateFlow<AppSettings> = settingsStore.settings
     val shizukuStatus: StateFlow<ShizukuStatus> = repository.shizuku.status
+    internal val rootRadioStatus = repository.rootRadio.status
+    val simRadioDetails = combine(repository.rootRadio.details, repository.shizuku.radioDetails) { root, shizuku ->
+        shizuku + root.mapValues { (subId, details) -> details.withFallback(shizuku[subId]) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun setRootReadingsEnabled(enabled: Boolean) = settingsStore.setRootReadingsEnabled(enabled)
     val towerNotes: StateFlow<Map<String, TowerNote>> = towerNoteStore.notes
     val towerLog: StateFlow<List<TowerSighting>> = towerLogStore.sightings
 
