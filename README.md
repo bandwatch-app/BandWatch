@@ -15,7 +15,7 @@ Requires Android 10 or newer. Your phone may ask you to allow installs from your
 - **Samsung shortcut:** on Galaxy phones, a button starts the `*#0011#` network screen, which shows the real band combos. With Shizuku it opens in one tap, and a second button opens the `*#2263#` band selection menu. Bands turned off there stay off until you choose **Automatic** in that menu.
 - **Dual SIM:** follows the SIM you use for data, or stays on the one you pick.
 - **Status bar monitor:** an optional icon that keeps your band and signal in view while you use other apps.
-- **AT&T and Cricket site types:** a best guess at whether you are on a small cell or an indoor system.
+- **AT&T site types:** a best guess at whether you are on a small cell or an indoor system.
 - **Driving Mode:** large band and signal for a phone on a car mount, with one big **Log Tower** button.
 - **Mini Window:** live band, signal and width in a floating window over your other apps.
 - **Shizuku on Pixels and Samsungs (optional):** names each band in use, with its width and QCI. Samsungs can leave some of it out. Needs Android 12 or newer.
