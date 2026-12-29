@@ -4,7 +4,7 @@
 
 ## Current Release
 - **App:** BandWatch (`com.bandwatch.signal`)
-- **Version:** `v2.7.0` (`versionCode = 41`)
+- **Version:** `v2.7.1` (`versionCode = 42`)
 - **Stack:** Kotlin 2.0.21, AGP 8.6.1, Gradle 8.8, Jetpack Compose BOM `2024.10.01`, `minSdk = 29`, `compileSdk = 35`, `targetSdk = 35`.
 - **Target GitHub Repo:** `https://github.com/bandwatch-app/BandWatch`. Keep personal details, employer names and private links out of this repo.
 
@@ -64,7 +64,8 @@
    - Samsungs may report the 4G bands without widths, or a 5G carrier with no details. Show `--` for those, and a total only when every carrier has a width. If 5G is on but not listed, the total says it covers 4G only.
    - `ShizukuRadioService` runs as the shell user and uses Android's own `TelephonyCallback`s. Do not go back to parsing `dumpsys` text, which had no stable format and mixed up SIMs (removed in `v2.5.0`).
    - Samsungs stop listing the extra 4G carriers once 5G connects. `RecentCarriers` keeps them, dimmed, for 10 minutes on the same main cell, and never adds them to the total.
-   - `ShizukuRadioReader` reads off the main thread for one SIM, gives up on a connection after 10 seconds, and retries.
+   - `ShizukuRadioReader` reads off the main thread for each active subscription, gives up on a connection after 10 seconds, and retries. **Tools → SIM QoS** shows both slots without changing the dashboard's selected SIM.
+   - AMBR comes from a manual read of an explicitly entered, dedicated AT port for that SIM through rooted Shizuku. `+CGEQOSRDP` reports LTE APN AMBR and `+C5GQOSRDP` reports 5G Session AMBR when the firmware supports the commands and supplies those fields. Port mappings depend on the device, and many phones expose no compatible port. Android bearer bitrate fields describe bearer QoS and cannot substitute for aggregate limits.
    - Shizuku must be started again after each reboot. That is a Shizuku limit without root.
    - `ServiceState.getCellBandwidths()` appears only as a tiny footnote under **About BandWatch** in Settings. On a real phone it showed just the LTE anchor's width, so do not feature it or present it as total bandwidth.
 6. **Dual-SIM cells:** `TelephonyManager.getAllCellInfo()` can return every SIM's cells. Use the per-SIM callbacks, and pass any `allCellInfo` result through `SimCellSelector.cellsForSim()`.

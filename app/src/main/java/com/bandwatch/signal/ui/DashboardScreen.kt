@@ -93,6 +93,8 @@ import com.bandwatch.signal.model.StatusBarIconMode
 import com.bandwatch.signal.rf.NetworkOwner
 import com.bandwatch.signal.rf.RfBandLookup
 import com.bandwatch.signal.shizuku.SamsungMenu
+import com.bandwatch.signal.shizuku.ModemQosReading
+import com.bandwatch.signal.model.RadioDetails
 import com.bandwatch.signal.shizuku.ShizukuStatus
 import com.bandwatch.signal.ui.theme.RfColors
 import com.bandwatch.signal.ui.theme.networkColor
@@ -100,7 +102,7 @@ import com.bandwatch.signal.util.ModemReport
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardScreen(
+internal fun DashboardScreen(
     snapshot: CellularSnapshot,
     marketVendor: String?,
     settings: AppSettings,
@@ -135,10 +137,13 @@ fun DashboardScreen(
     onSelectSpectrumCounty: (UsCountyEntry) -> Unit,
     onOpenCellMapper: () -> Unit,
     onOpenExternalUrl: (String) -> Unit,
-    onCopyText: (String, String, String) -> Unit
+    onCopyText: (String, String, String) -> Unit,
+    simRadioDetails: Map<Int, RadioDetails> = emptyMap(),
+    onReadModemQos: (suspend (String) -> ModemQosReading)? = null
 ) {
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
     var showToolsSheet by rememberSaveable { mutableStateOf(false) }
+    var showQosSheet by rememberSaveable { mutableStateOf(false) }
     var showFccSpectrumSheet by rememberSaveable { mutableStateOf(false) }
     var showCopyLocationSheet by rememberSaveable { mutableStateOf(false) }
     var showTowerNoteSheet by rememberSaveable { mutableStateOf(false) }
@@ -397,8 +402,23 @@ fun DashboardScreen(
             onOpenTowerLog = onOpenTowerLog,
             onOpenMiniWindow = onOpenMiniWindow,
             onOpenSamsungMenu = onOpenSamsungMenu,
+            onOpenQos = { showQosSheet = true },
             showBandSelection = settings.shizukuEnabled,
             onDismiss = { showToolsSheet = false }
+        )
+    }
+
+    if (showQosSheet) {
+        SimQosSheet(
+            slots = snapshot.simSlots,
+            detailsBySubscription = simRadioDetails,
+            status = shizukuStatus,
+            enabled = settings.shizukuEnabled,
+            onDismiss = { showQosSheet = false },
+            onEnable = { onToggleShizuku(true) },
+            onAllow = onAllowShizuku,
+            onSetUp = { onOpenExternalUrl("https://shizuku.rikka.app/guide/setup/") },
+            onReadModemQos = onReadModemQos
         )
     }
 

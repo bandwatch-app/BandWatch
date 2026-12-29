@@ -55,6 +55,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val snapshot: StateFlow<CellularSnapshot> = repository.snapshot
     val settings: StateFlow<AppSettings> = settingsStore.settings
     val shizukuStatus: StateFlow<ShizukuStatus> = repository.shizuku.status
+    val simRadioDetails = repository.shizuku.radioDetails
+    val hasModemRoot: Boolean get() = repository.shizuku.hasRoot
+    internal suspend fun readModemQos(port: String) = repository.shizuku.readModemQos(port)
     val towerNotes: StateFlow<Map<String, TowerNote>> = towerNoteStore.notes
     val towerLog: StateFlow<List<TowerSighting>> = towerLogStore.sightings
 

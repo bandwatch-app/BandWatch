@@ -163,6 +163,7 @@ class MainActivity : ComponentActivity() {
 
                 val marketVendor by viewModel.marketVendor.collectAsStateWithLifecycle()
                 val shizukuStatus by viewModel.shizukuStatus.collectAsStateWithLifecycle()
+                val simRadioDetails by viewModel.simRadioDetails.collectAsStateWithLifecycle()
                 DashboardScreen(
                     snapshot = snapshot,
                     marketVendor = marketVendor,
@@ -210,6 +211,8 @@ class MainActivity : ComponentActivity() {
                     onTogglePrivacyMode = { enabled -> viewModel.setPrivacyMode(enabled) },
                     onToggleTowerIdsInPrivacyMode = { enabled -> viewModel.setTowerIdsInPrivacyMode(enabled) },
                     shizukuStatus = shizukuStatus.takeIf { ShizukuRadioReader.isSupported },
+                    simRadioDetails = simRadioDetails,
+                    onReadModemQos = (viewModel::readModemQos).takeIf { viewModel.hasModemRoot },
                     onShowRecentCarriers = viewModel::setShowRecentCarriers,
                     onToggleShizuku = { enabled -> viewModel.setShizukuEnabled(enabled) },
                     onAllowShizuku = { viewModel.requestShizukuPermission() },

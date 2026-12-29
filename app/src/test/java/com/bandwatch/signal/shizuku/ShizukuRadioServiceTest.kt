@@ -56,10 +56,9 @@ class ShizukuRadioServiceTest {
     @Test
     fun serviceRegistersAndAnswers() {
         val service = ShizukuRadioService(RuntimeEnvironment.getApplication())
-        val details = RadioDetails.fromJson(service.read(1))
-        assertNull(details.error)
-        assertEquals(emptyList<RadioChannel>(), details.channels)
-        assertEquals(details, RadioDetails.fromJson(service.read(2)))
+        val details = service.readSubscriptions(intArrayOf(1, 2)).map(RadioDetails::fromJson)
+        assertEquals(listOf(RadioDetails(), RadioDetails()), details)
+        assertTrue(service.readSubscriptions(intArrayOf()).isEmpty())
     }
 
     @Test

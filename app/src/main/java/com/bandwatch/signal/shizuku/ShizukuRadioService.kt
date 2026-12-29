@@ -33,21 +33,21 @@ class ShizukuRadioService(context: Context) : IShizukuRadioService.Stub() {
 
     private val context = ShellContext(context)
     private val executor = Executors.newSingleThreadExecutor()
-    private var listener: Listener? = null
+    private val listeners = mutableMapOf<Int, Listener>()
 
     @Synchronized
-    override fun read(subId: Int): String {
-        val current = listener?.takeIf { it.subId == subId }
-        if (current != null) return current.details().toJson()
-        listener?.stop()
-        listener = null
-        return runCatching {
-            Listener(subId, telephonyManager(subId)).also {
-                it.start()
-                listener = it
-            }.details()
-        }.getOrElse { RadioDetails(error = it.toString()) }.toJson()
+    override fun readSubscriptions(subIds: IntArray): Array<String> {
+        val removed = listeners.keys - subIds.toSet()
+        removed.forEach { subId -> runCatching { listeners.remove(subId)?.stop() } }
+        return Array(subIds.size) { index ->
+            val subId = subIds[index]
+            runCatching {
+                listeners.getOrPut(subId) { Listener(telephonyManager(subId)).apply { start() } }.details()
+            }.getOrElse { RadioDetails(error = it.toString()) }.toJson()
+        }
     }
+
+    override fun readModemQos(port: String): String = ModemAtPort.readQos(port)
 
     override fun grantPermission(packageName: String, permission: String): String? {
         if (permission != Manifest.permission.WRITE_SECURE_SETTINGS) return "Not allowed to grant $permission"
@@ -62,8 +62,9 @@ class ShizukuRadioService(context: Context) : IShizukuRadioService.Stub() {
         process.waitFor() to output
     }.getOrElse { -1 to it.toString() }
 
+    @Synchronized
     override fun destroy() {
-        runCatching { listener?.stop() }
+        listeners.values.forEach { runCatching { it.stop() } }
         exitProcess(0)
     }
 
@@ -87,14 +88,14 @@ class ShizukuRadioService(context: Context) : IShizukuRadioService.Stub() {
         }
     }
 
-    private inner class Listener(val subId: Int, private val telephony: TelephonyManager) :
+    private inner class Listener(private val telephony: TelephonyManager) :
         TelephonyCallback(),
         TelephonyCallback.PhysicalChannelConfigListener,
         TelephonyCallback.PreciseDataConnectionStateListener {
 
         private var channels: List<RadioChannel> = emptyList()
-        private val bearers = sortedMapOf<Int, BearerQos>()
-        private val dataNotes = sortedMapOf<Int, String>()
+        private val bearers = mutableMapOf<Pair<Int, Int>, BearerQos>()
+        private val dataNotes = mutableMapOf<Pair<Int, Int>, String>()
 
         @SuppressLint("MissingPermission")
         fun start() = telephony.registerTelephonyCallback(executor, this)
@@ -111,14 +112,15 @@ class ShizukuRadioService(context: Context) : IShizukuRadioService.Stub() {
 
         @Synchronized
         override fun onPreciseDataConnectionStateChanged(state: PreciseDataConnectionState) {
+            val connection = state.transportType to state.id
             if (state.state == TelephonyManager.DATA_DISCONNECTED) {
-                bearers.remove(state.id)
-                dataNotes.remove(state.id)
+                bearers.remove(connection)
+                dataNotes.remove(connection)
                 return
             }
-            dataNotes[state.id] = noteOf(state)
+            dataNotes[connection] = noteOf(state)
             // Later updates can leave the class out, so keep the last one while the connection is up.
-            bearerOf(state)?.let { bearers[state.id] = it }
+            bearerOf(state)?.let { bearers[connection] = it }
         }
     }
 

@@ -62,6 +62,7 @@ import com.bandwatch.signal.ui.theme.RfColors
 import com.bandwatch.signal.util.TowerLookupHelper
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -156,6 +157,7 @@ class ScreensTest {
         onToggleTraffic: () -> Unit = {},
         onTogglePrivacyMode: (Boolean) -> Unit = {},
         onShowRecentCarriers: (Boolean) -> Unit = {},
+        simRadioDetails: Map<Int, RadioDetails> = emptyMap(),
         onSamsung: (SamsungMenu) -> Unit = {}
     ) {
         DashboardScreen(
@@ -183,7 +185,8 @@ class ScreensTest {
             onToggleKeepScreenOn = {},
             onTogglePrivacyMode = onTogglePrivacyMode,
             onToggleTowerIdsInPrivacyMode = {},
-            shizukuStatus = null,
+            shizukuStatus = ShizukuStatus.CONNECTED.takeIf { simRadioDetails.isNotEmpty() },
+            simRadioDetails = simRadioDetails,
             onShowRecentCarriers = onShowRecentCarriers,
             onToggleShizuku = {},
             onAllowShizuku = {},
@@ -195,6 +198,33 @@ class ScreensTest {
             onOpenExternalUrl = {},
             onCopyText = { _, _, _ -> }
         )
+    }
+
+    @Test
+    fun toolsShowsQosUnderTheCorrectSimSlot() {
+        show("dashboard_qos_entry") {
+            Dashboard(
+                snapshot = cricket.copy(
+                    simSlots = listOf(
+                        SimSlotInfo(42, 0, "One", "Carrier one", isDefaultData = false),
+                        SimSlotInfo(7, 1, "Two", "Carrier two", isDefaultData = true)
+                    ),
+                    activeSubId = 7
+                ),
+                settings = AppSettings(shizukuEnabled = true),
+                simRadioDetails = mapOf(
+                    7 to RadioDetails(bearers = listOf(BearerQos(false, 9, true))),
+                    42 to RadioDetails(bearers = listOf(BearerQos(false, 8, false)))
+                )
+            )
+        }
+        compose.onNodeWithText("Tools").performClick()
+        compose.onNodeWithText("SIM QoS").performClick()
+        compose.onNodeWithText("Mobile data · QCI 8").assertIsDisplayed()
+        compose.onNodeWithText("Mobile data · 5QI 9").assertIsDisplayed()
+        val secondSimTop = bounds("SIM 2 · Data").single().top
+        assertTrue(bounds("Mobile data · QCI 8").single().bottom < secondSimTop)
+        assertTrue(bounds("Mobile data · 5QI 9").single().top > secondSimTop)
     }
 
     private val cricket = hiddenNr.copy(
@@ -343,6 +373,7 @@ class ScreensTest {
                         onOpenTowerLog = {},
                         onOpenMiniWindow = {},
                         onOpenSamsungMenu = {},
+                        onOpenQos = {},
                         showBandSelection = true,
                         onDismiss = {}
                     )

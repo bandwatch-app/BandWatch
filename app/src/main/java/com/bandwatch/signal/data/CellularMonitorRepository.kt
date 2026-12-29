@@ -300,7 +300,10 @@ class CellularMonitorRepository(
                     startPollingLoop()
                 }
                 if (settings.shizukuEnabled && ShizukuRadioReader.isSupported) {
-                    shizuku.start(subId = { activeSubId }, onChange = ::emitSnapshot)
+                    shizuku.start(
+                        subIds = { loadSimSlots().map { it.subscriptionId }.ifEmpty { listOf(activeSubId) } },
+                        onChange = ::emitSnapshot
+                    )
                 } else {
                     shizuku.stop()
                 }
