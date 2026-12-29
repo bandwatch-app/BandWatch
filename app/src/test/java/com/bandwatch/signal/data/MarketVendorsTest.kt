@@ -36,6 +36,15 @@ class MarketVendorsTest {
     }
 
     @Test
+    fun verizonUsesSamsungAroundCincinnati() {
+        // Lawrenceburg, Covington, Crittenden and Maysville
+        listOf("18029", "21117", "21081", "21161").forEach {
+            assertEquals("Samsung (local reports)", vendors.label(it, NetworkOwner.VERIZON))
+        }
+        assertEquals("Ericsson", vendors.label("21187", NetworkOwner.VERIZON)) // Owen County, farther south
+    }
+
+    @Test
     fun unknownMarketsShowNothing() {
         assertNull(vendors.label("02020", NetworkOwner.T_MOBILE)) // Alaska is partner service
         assertNull(vendors.label("72127", NetworkOwner.ATT))
