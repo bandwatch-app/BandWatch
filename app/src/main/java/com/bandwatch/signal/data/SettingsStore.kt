@@ -42,6 +42,7 @@ class SettingsStore(context: Context) {
             privacyMode = prefs.getBoolean(KEY_PRIVACY_MODE, false),
             towerIdsInPrivacyMode = prefs.getBoolean(KEY_TOWER_IDS_IN_PRIVACY_MODE, false),
             shizukuEnabled = prefs.getBoolean(KEY_SHIZUKU, false),
+            rootReadingsEnabled = prefs.getBoolean(KEY_ROOT_READINGS, false),
             showRecentCarriers = prefs.getBoolean(KEY_RECENT_CARRIERS, true)
         )
     }
@@ -82,6 +83,11 @@ class SettingsStore(context: Context) {
         _settings.value = _settings.value.copy(shizukuEnabled = enabled)
     }
 
+    fun setRootReadingsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ROOT_READINGS, enabled).apply()
+        _settings.value = _settings.value.copy(rootReadingsEnabled = enabled)
+    }
+
     fun setShowRecentCarriers(show: Boolean) {
         prefs.edit().putBoolean(KEY_RECENT_CARRIERS, show).apply()
         _settings.value = _settings.value.copy(showRecentCarriers = show)
@@ -96,6 +102,7 @@ class SettingsStore(context: Context) {
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
         private const val KEY_PRIVACY_MODE = "privacy_mode"
         private const val KEY_TOWER_IDS_IN_PRIVACY_MODE = "tower_ids_in_privacy_mode"
+        private const val KEY_ROOT_READINGS = "root_readings_enabled"
         private const val KEY_SHIZUKU = "shizuku_enabled"
         private const val KEY_RECENT_CARRIERS = "show_recent_carriers"
     }

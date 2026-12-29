@@ -450,7 +450,7 @@ internal fun ToolsSheetContent(
                 iconRes = R.drawable.ic_tune,
                 iconTint = RfColors.NsaCyan,
                 title = "SIM QoS",
-                subtitle = "QCI, 5QI and AMBR by SIM",
+                subtitle = "QCI and 5QI by SIM",
                 onClick = {
                     onDismiss()
                     onOpenQos()

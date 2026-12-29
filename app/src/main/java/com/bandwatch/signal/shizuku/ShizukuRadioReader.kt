@@ -6,7 +6,6 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
-import android.os.Process
 import android.os.SystemClock
 import com.bandwatch.signal.BuildConfig
 import com.bandwatch.signal.model.RadioDetails
@@ -111,22 +110,6 @@ class ShizukuRadioReader(private val context: Context) {
     fun detailsFor(subId: Int): RadioDetails? = _radioDetails.value[subId]
         ?.takeIf { SystemClock.elapsedRealtime() - readAtMs < STALE_MS }
         ?.let { it.copy(error = it.error ?: menuError) }
-
-    val hasRoot: Boolean
-        get() = runCatching {
-            status.value == ShizukuStatus.CONNECTED && Shizuku.getUid() == Process.ROOT_UID
-        }.getOrDefault(false)
-
-    internal suspend fun readModemQos(port: String): ModemQosReading = withContext(Dispatchers.IO) {
-        val connected = service
-        if (!hasRoot || connected == null) {
-            ModemQosReading(error = "Start Shizuku with root to read the modem port.")
-        } else {
-            ModemQosReading.parseReply(runCatching { connected.readModemQos(port) }.getOrElse {
-                "Error: Shizuku could not read the modem port."
-            })
-        }
-    }
 
     /** Opens one of Samsung's screens directly. False when that didn't work, so the dialer is needed. */
     suspend fun openMenu(menu: SamsungMenu): Boolean {

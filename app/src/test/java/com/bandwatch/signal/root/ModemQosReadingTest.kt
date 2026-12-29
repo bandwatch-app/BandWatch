@@ -1,5 +1,6 @@
-package com.bandwatch.signal.shizuku
+package com.bandwatch.signal.root
 
+import com.bandwatch.signal.model.ModemQosContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

@@ -93,7 +93,7 @@ import com.bandwatch.signal.model.StatusBarIconMode
 import com.bandwatch.signal.rf.NetworkOwner
 import com.bandwatch.signal.rf.RfBandLookup
 import com.bandwatch.signal.shizuku.SamsungMenu
-import com.bandwatch.signal.shizuku.ModemQosReading
+import com.bandwatch.signal.root.RootRadioStatus
 import com.bandwatch.signal.model.RadioDetails
 import com.bandwatch.signal.shizuku.ShizukuStatus
 import com.bandwatch.signal.ui.theme.RfColors
@@ -139,7 +139,8 @@ internal fun DashboardScreen(
     onOpenExternalUrl: (String) -> Unit,
     onCopyText: (String, String, String) -> Unit,
     simRadioDetails: Map<Int, RadioDetails> = emptyMap(),
-    onReadModemQos: (suspend (String) -> ModemQosReading)? = null
+    rootRadioStatus: RootRadioStatus = RootRadioStatus.OFF,
+    onToggleRootReadings: (Boolean) -> Unit = {}
 ) {
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
     var showToolsSheet by rememberSaveable { mutableStateOf(false) }
@@ -418,7 +419,7 @@ internal fun DashboardScreen(
             onEnable = { onToggleShizuku(true) },
             onAllow = onAllowShizuku,
             onSetUp = { onOpenExternalUrl("https://shizuku.rikka.app/guide/setup/") },
-            onReadModemQos = onReadModemQos
+            rootStatus = rootRadioStatus
         )
     }
 
@@ -437,6 +438,8 @@ internal fun DashboardScreen(
             onTogglePrivacyMode = onTogglePrivacyMode,
             onToggleTowerIdsInPrivacyMode = onToggleTowerIdsInPrivacyMode,
             shizukuStatus = shizukuStatus,
+            rootRadioStatus = rootRadioStatus,
+            onToggleRootReadings = onToggleRootReadings,
             onToggleShizuku = onToggleShizuku,
             onAllowShizuku = onAllowShizuku,
             onGetShizuku = { onOpenExternalUrl("https://shizuku.rikka.app/guide/setup/") }
@@ -942,7 +945,7 @@ internal fun InlineTelemetryLine(pairs: List<Pair<String, String>>) {
     )
 }
 
-/** Every carrier with its own width, plus QCI, as far as the phone reports them through Shizuku. */
+/** Every reported carrier with its own width and any available bearer class. */
 @Composable
 private fun ActiveCarriersSection(
     snapshot: CellularSnapshot,
@@ -1023,6 +1026,39 @@ private fun CarrierText(
         color = color,
         maxLines = 1
     )
+}
+
+@Composable
+private fun RootReadingsSetting(enabled: Boolean, status: RootRadioStatus, onToggle: (Boolean) -> Unit) {
+    Column {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Read more using root", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = RfColors.TextPrimary)
+                Text(
+                    "Uses su to read bands and SIM QoS when the phone exposes them.",
+                    fontSize = 12.sp,
+                    color = RfColors.TextSecondary
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Switch(
+                checked = enabled,
+                onCheckedChange = onToggle,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color(0xFF031A12),
+                    checkedTrackColor = RfColors.SaEmerald
+                )
+            )
+        }
+        if (enabled && status != RootRadioStatus.OFF) {
+            Text(
+                text = status.label,
+                fontSize = 12.sp,
+                color = if (status == RootRadioStatus.CONNECTED) RfColors.SaBright else RfColors.LteAmber,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
+    }
 }
 
 @Composable
@@ -1534,7 +1570,9 @@ private fun SettingsBottomSheet(
     shizukuStatus: ShizukuStatus?,
     onToggleShizuku: (Boolean) -> Unit,
     onAllowShizuku: () -> Unit,
-    onGetShizuku: () -> Unit
+    onGetShizuku: () -> Unit,
+    rootRadioStatus: RootRadioStatus,
+    onToggleRootReadings: (Boolean) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -1620,6 +1658,8 @@ private fun SettingsBottomSheet(
             shizukuStatus?.let {
                 ShizukuSetting(settings.shizukuEnabled, it, onToggleShizuku, onAllowShizuku, onGetShizuku)
             }
+
+            RootReadingsSetting(settings.rootReadingsEnabled, rootRadioStatus, onToggleRootReadings)
 
             // Status bar notification
             Row(

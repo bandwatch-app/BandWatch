@@ -2,6 +2,7 @@ package com.bandwatch.signal.rf
 
 import com.bandwatch.signal.model.BandInfo
 import com.bandwatch.signal.model.DuplexMode
+import com.bandwatch.signal.model.NetworkTech
 import com.bandwatch.signal.model.SignalQuality
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -98,6 +99,16 @@ object RfBandLookup {
     )
 
     private val nrByNumber: Map<Int, NrBandSpec> = nrBands.associateBy { it.band }
+
+    /** Cross-checks the two fields of a modem serving-cell report when the band is in our tables. */
+    internal fun matchesReportedChannel(tech: NetworkTech, band: Int, channel: Int): Boolean = when (tech) {
+        NetworkTech.LTE -> lteByNumber[band]?.let { channel in it.earfcnMin..it.earfcnMax } ?: (channel in 1..262_143)
+        NetworkTech.NR -> {
+            val frequency = nrArfcnToFrequencyMhz(channel)
+            frequency != null && (nrByNumber[band]?.let { frequency in it.dlMinMhz..it.dlMaxMhz } ?: true)
+        }
+        else -> false
+    }
 
     /**
      * Resolve LTE Band & downlink center frequency from EARFCN and optional modem-reported band IDs.

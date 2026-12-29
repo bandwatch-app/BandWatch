@@ -47,6 +47,7 @@ import com.bandwatch.signal.model.CellSnapshot
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.ConnectionMode
 import com.bandwatch.signal.model.DuplexMode
+import com.bandwatch.signal.model.ModemQosContext
 import com.bandwatch.signal.model.NetworkTech
 import com.bandwatch.signal.model.RadioChannel
 import com.bandwatch.signal.model.RadioDetails
@@ -55,6 +56,7 @@ import com.bandwatch.signal.model.WifiSnapshot
 import com.bandwatch.signal.model.withConnectionWidth
 import com.bandwatch.signal.model.withRadioDetails
 import com.bandwatch.signal.rf.DataSession
+import com.bandwatch.signal.root.RootRadioStatus
 import com.bandwatch.signal.shizuku.SamsungMenu
 import com.bandwatch.signal.shizuku.ShizukuStatus
 import com.bandwatch.signal.ui.theme.BandWatchTheme
@@ -158,6 +160,7 @@ class ScreensTest {
         onTogglePrivacyMode: (Boolean) -> Unit = {},
         onShowRecentCarriers: (Boolean) -> Unit = {},
         simRadioDetails: Map<Int, RadioDetails> = emptyMap(),
+        rootStatus: RootRadioStatus = RootRadioStatus.OFF,
         onSamsung: (SamsungMenu) -> Unit = {}
     ) {
         DashboardScreen(
@@ -187,6 +190,7 @@ class ScreensTest {
             onToggleTowerIdsInPrivacyMode = {},
             shizukuStatus = ShizukuStatus.CONNECTED.takeIf { simRadioDetails.isNotEmpty() },
             simRadioDetails = simRadioDetails,
+            rootRadioStatus = rootStatus,
             onShowRecentCarriers = onShowRecentCarriers,
             onToggleShizuku = {},
             onAllowShizuku = {},
@@ -198,6 +202,32 @@ class ScreensTest {
             onOpenExternalUrl = {},
             onCopyText = { _, _, _ -> }
         )
+    }
+
+    @Test
+    fun rootQosShowsOnlyReportedAmbrAndNeverAsksForAPort() {
+        show("root_qos_entry") {
+            Dashboard(
+                snapshot = cricket.copy(
+                    simSlots = listOf(
+                        SimSlotInfo(42, 0, "One", "Carrier one", isDefaultData = false),
+                        SimSlotInfo(7, 1, "Two", "Carrier two", isDefaultData = true)
+                    )
+                ),
+                rootStatus = RootRadioStatus.CONNECTED,
+                settings = AppSettings(rootReadingsEnabled = true),
+                simRadioDetails = mapOf(
+                    42 to RadioDetails(modemQos = listOf(ModemQosContext(1, false, 8, 100_000, null))),
+                    7 to RadioDetails(modemQos = listOf(ModemQosContext(1, true, 9, null, null)))
+                )
+            )
+        }
+        compose.onNodeWithText("Tools").performClick()
+        compose.onNodeWithText("SIM QoS").performClick()
+        compose.onNodeWithText("APN AMBR · DL 100000 kbps").assertIsDisplayed()
+        compose.onNodeWithText("Context 1 · 5QI 9").assertIsDisplayed()
+        compose.onNodeWithText("Session AMBR", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Modem AT port").assertDoesNotExist()
     }
 
     @Test

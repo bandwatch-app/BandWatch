@@ -29,25 +29,37 @@ data class BearerQos(val isIms: Boolean, val value: Int, val is5qi: Boolean) {
         get() = (if (isIms) "IMS" else if (is5qi) "5QI" else "QCI") + " $value"
 }
 
-/** What only a phone's own apps can read, passed on by Shizuku. */
+data class ModemQosContext(
+    val contextId: Int,
+    val is5qi: Boolean,
+    val qosClass: Int,
+    val downlinkAmbrKbps: Long?,
+    val uplinkAmbrKbps: Long?
+)
+
+/** Radio details from privileged Android callbacks or directly from a modem. */
 data class RadioDetails(
     val channels: List<RadioChannel> = emptyList(),
     val bearers: List<BearerQos> = emptyList(),
     val error: String? = null,
     /** What Android sent about each data connection, for the modem report. */
-    val dataNotes: List<String> = emptyList()
+    val dataNotes: List<String> = emptyList(),
+    val modemQos: List<ModemQosContext> = emptyList(),
+    val modemChannels: List<RadioChannel> = emptyList()
 ) {
     fun toJson(): String = JSONObject()
-        .put("channels", JSONArray(channels.map {
-            JSONObject()
-                .put("tech", it.tech.name)
-                .put("primary", it.isPrimary)
-                .putOpt("band", it.bandNumber)
-                .putOpt("width", it.widthKhz)
-                .putOpt("channel", it.channelNumber)
-        }))
+        .put("channels", encodeChannels(channels))
+        .put("modemChannels", encodeChannels(modemChannels))
         .put("bearers", JSONArray(bearers.map {
             JSONObject().put("ims", it.isIms).put("value", it.value).put("5qi", it.is5qi)
+        }))
+        .put("modemQos", JSONArray(modemQos.map {
+            JSONObject()
+                .put("context", it.contextId)
+                .put("5qi", it.is5qi)
+                .put("class", it.qosClass)
+                .putOpt("dlAmbr", it.downlinkAmbrKbps)
+                .putOpt("ulAmbr", it.uplinkAmbrKbps)
         }))
         .putOpt("error", error)
         .put("dataNotes", JSONArray(dataNotes))
@@ -57,20 +69,39 @@ data class RadioDetails(
         fun fromJson(json: String): RadioDetails {
             val root = JSONObject(json)
             return RadioDetails(
-                channels = root.getJSONArray("channels").objects().map {
-                    RadioChannel(
-                        tech = NetworkTech.valueOf(it.getString("tech")),
-                        isPrimary = it.getBoolean("primary"),
-                        bandNumber = it.intOrNull("band"),
-                        widthKhz = it.intOrNull("width"),
-                        channelNumber = it.intOrNull("channel")
-                    )
-                },
+                channels = decodeChannels(root.getJSONArray("channels")),
+                modemChannels = decodeChannels(root.optJSONArray("modemChannels")),
                 bearers = root.getJSONArray("bearers").objects().map {
                     BearerQos(it.getBoolean("ims"), it.getInt("value"), it.getBoolean("5qi"))
                 },
                 error = if (root.has("error")) root.getString("error") else null,
-                dataNotes = root.getJSONArray("dataNotes").let { notes -> List(notes.length()) { notes.getString(it) } }
+                dataNotes = root.getJSONArray("dataNotes").let { notes -> List(notes.length()) { notes.getString(it) } },
+                modemQos = root.optJSONArray("modemQos")?.objects().orEmpty().map {
+                    ModemQosContext(
+                        it.getInt("context"), it.getBoolean("5qi"), it.getInt("class"),
+                        it.optLong("dlAmbr", -1).takeIf { rate -> rate >= 0 },
+                        it.optLong("ulAmbr", -1).takeIf { rate -> rate >= 0 }
+                    )
+                }
+            )
+        }
+
+        private fun encodeChannels(channels: List<RadioChannel>) = JSONArray(channels.map {
+            JSONObject()
+                .put("tech", it.tech.name)
+                .put("primary", it.isPrimary)
+                .putOpt("band", it.bandNumber)
+                .putOpt("width", it.widthKhz)
+                .putOpt("channel", it.channelNumber)
+        })
+
+        private fun decodeChannels(channels: JSONArray?): List<RadioChannel> = channels?.objects().orEmpty().map {
+            RadioChannel(
+                tech = NetworkTech.valueOf(it.getString("tech")),
+                isPrimary = it.getBoolean("primary"),
+                bandNumber = it.intOrNull("band"),
+                widthKhz = it.intOrNull("width"),
+                channelNumber = it.intOrNull("channel")
             )
         }
 
@@ -80,8 +111,32 @@ data class RadioDetails(
     }
 }
 
+/** Use direct serving bands when available and retain additional carriers from Android. */
+private fun RadioDetails.withModemChannels(serving: List<RadioChannel>): RadioDetails {
+    if (serving.isEmpty()) return this
+    val remaining = channels.toMutableList()
+    val resolved = serving.map { direct ->
+        val exact = remaining.firstOrNull { it.tech == direct.tech && it.channelNumber == direct.channelNumber }
+        if (exact != null) remaining.remove(exact)
+        remaining.removeAll {
+            it.tech == direct.tech && (it.isPrimary || (it.channelNumber == null &&
+                (it.bandNumber == null || it.bandNumber == direct.bandNumber)))
+        }
+        direct.copy(isPrimary = exact?.isPrimary ?: direct.isPrimary, widthKhz = direct.widthKhz ?: exact?.widthKhz)
+    }
+    return copy(channels = resolved + remaining)
+}
+
+/** Root can provide either bands or bearer classes. Fill any missing group from Shizuku. */
+internal fun RadioDetails.withFallback(fallback: RadioDetails?): RadioDetails = copy(
+    channels = channels.ifEmpty { fallback?.channels.orEmpty() },
+    bearers = bearers.ifEmpty { fallback?.bearers.orEmpty() },
+    dataNotes = dataNotes.ifEmpty { fallback?.dataNotes.orEmpty() },
+    error = error ?: fallback?.error
+).withModemChannels(modemChannels)
+
 /**
- * Adds what Shizuku reported. It names every carrier with its width, and fills in the 5G band
+ * Adds privileged radio details. It names every carrier with its width, and fills in the 5G band
  * when the phone leaves the 5G cell out of its normal answer.
  */
 fun CellularSnapshot.withRadioDetails(details: RadioDetails?): CellularSnapshot {
@@ -124,6 +179,7 @@ fun CellularSnapshot.withRadioDetails(details: RadioDetails?): CellularSnapshot 
 private fun RadioChannel.filledFrom(cell: CellSnapshot?): RadioChannel {
     if (cell == null || cell.tech != tech) return this
     if (bandNumber != null && bandNumber != cell.band?.number) return this
+    if (channelNumber != null && cell.channelNumber != null && channelNumber != cell.channelNumber) return this
     return copy(
         bandNumber = bandNumber ?: cell.band?.number,
         widthKhz = widthKhz ?: cell.bandwidthKhz,
@@ -134,8 +190,9 @@ private fun RadioChannel.filledFrom(cell: CellSnapshot?): RadioChannel {
 private fun CellSnapshot.withChannelWidth(channels: List<RadioChannel>): CellSnapshot {
     val sameBand = channels.filter { it.tech == tech && it.bandNumber != null && it.bandNumber == band?.number }
     // A band can carry two channels. Without a matching channel number, only a lone one is certain.
-    val match = sameBand.firstOrNull { it.channelNumber != null && it.channelNumber == channelNumber }
-        ?: sameBand.singleOrNull()
-        ?: sameBand.singleOrNull { it.isPrimary && role == CellConnectionRole.PRIMARY_SERVING }
+    val compatible = sameBand.filter { it.channelNumber == null || channelNumber == null || it.channelNumber == channelNumber }
+    val match = compatible.firstOrNull { it.channelNumber != null && it.channelNumber == channelNumber }
+        ?: compatible.singleOrNull()
+        ?: compatible.singleOrNull { it.isPrimary && role == CellConnectionRole.PRIMARY_SERVING }
     return match?.widthKhz?.let { copy(bandwidthKhz = it) } ?: this
 }

@@ -1,23 +1,15 @@
-package com.bandwatch.signal.shizuku
+package com.bandwatch.signal.root
 
-internal data class ModemQosContext(
-    val contextId: Int,
-    val is5qi: Boolean,
-    val qosClass: Int,
-    val downlinkAmbrKbps: Long?,
-    val uplinkAmbrKbps: Long?
-)
+import com.bandwatch.signal.model.ModemQosContext
 
 internal data class ModemQosReading(
-    val contexts: List<ModemQosContext> = emptyList(),
-    val error: String? = null
+    val contexts: List<ModemQosContext> = emptyList()
 ) {
     companion object {
         const val EPS_COMMAND = "+CGEQOSRDP"
         const val NR_COMMAND = "+C5GQOSRDP"
 
         fun parseReply(reply: String): ModemQosReading {
-            if (reply.startsWith("Error: ")) return ModemQosReading(error = reply.removePrefix("Error: "))
             return ModemQosReading(reply.lineSequence().mapNotNull(::parseContext).distinct().toList())
         }
 

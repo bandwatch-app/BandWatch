@@ -10,11 +10,13 @@ import com.bandwatch.signal.model.CellConnectionRole
 import com.bandwatch.signal.model.CellSnapshot
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.ConnectionMode
+import com.bandwatch.signal.model.ModemQosContext
 import com.bandwatch.signal.model.NetworkTech
 import com.bandwatch.signal.model.RadioChannel
 import com.bandwatch.signal.model.RadioDetails
 import com.bandwatch.signal.model.withRadioDetails
 import com.bandwatch.signal.rf.RfBandLookup
+import com.bandwatch.signal.radio.PreciseRadioMonitor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -47,7 +49,9 @@ class ShizukuRadioServiceTest {
             ),
             bearers = listOf(BearerQos(false, 9, true), BearerQos(true, 5, false)),
             error = "SecurityException: \"no\"",
-            dataNotes = listOf("state 2, QoS not sent")
+            dataNotes = listOf("state 2, QoS not sent"),
+            modemChannels = listOf(RadioChannel(NetworkTech.LTE, true, 2, 5_000, 1100)),
+            modemQos = listOf(ModemQosContext(1, false, 8, 100_000, null))
         )
         assertEquals(details, RadioDetails.fromJson(details.toJson()))
         assertEquals(RadioDetails(), RadioDetails.fromJson(RadioDetails().toJson()))
@@ -80,7 +84,7 @@ class ShizukuRadioServiceTest {
         )
         assertEquals(
             RadioChannel(NetworkTech.LTE, true, 66, 20_000, 67_036),
-            ShizukuRadioService.channelOf(
+            PreciseRadioMonitor.channelOf(
                 config(
                     TelephonyManager.NETWORK_TYPE_LTE,
                     1,
@@ -92,15 +96,15 @@ class ShizukuRadioServiceTest {
         )
         assertEquals(
             RadioChannel(NetworkTech.NR, false, 77, null, null),
-            ShizukuRadioService.channelOf(config(TelephonyManager.NETWORK_TYPE_NR, 2, "setBand" to 77))
+            PreciseRadioMonitor.channelOf(config(TelephonyManager.NETWORK_TYPE_NR, 2, "setBand" to 77))
         )
-        assertNull(ShizukuRadioService.channelOf(config(TelephonyManager.NETWORK_TYPE_GSM, 1)))
+        assertNull(PreciseRadioMonitor.channelOf(config(TelephonyManager.NETWORK_TYPE_GSM, 1)))
         // Samsungs can leave out the network type.
         assertEquals(
             RadioChannel(NetworkTech.NR, false, 77, null, null),
-            ShizukuRadioService.channelOf(config(TelephonyManager.NETWORK_TYPE_UNKNOWN, 2, "setBand" to 77))
+            PreciseRadioMonitor.channelOf(config(TelephonyManager.NETWORK_TYPE_UNKNOWN, 2, "setBand" to 77))
         )
-        assertNull(ShizukuRadioService.channelOf(config(TelephonyManager.NETWORK_TYPE_UNKNOWN, 2, "setBand" to 2)))
+        assertNull(PreciseRadioMonitor.channelOf(config(TelephonyManager.NETWORK_TYPE_UNKNOWN, 2, "setBand" to 2)))
     }
 
     // Android 12 has the same getters, but its classes can only be made from a modem message.
@@ -114,13 +118,13 @@ class ShizukuRadioServiceTest {
             "setDefaultQos" to qos
         )
         val internet = ApnSetting.TYPE_DEFAULT or ApnSetting.TYPE_MMS
-        assertEquals(BearerQos(false, 8, false), ShizukuRadioService.bearerOf(state(internet, qos("EpsQos", 8))))
-        assertEquals(BearerQos(true, 5, false), ShizukuRadioService.bearerOf(state(ApnSetting.TYPE_IMS, qos("EpsQos", 5))))
-        assertEquals(BearerQos(false, 9, true), ShizukuRadioService.bearerOf(state(internet, qos("NrQos", 9, 1, 0))))
-        assertNull(ShizukuRadioService.bearerOf(state(internet, null)))
-        assertTrue(ShizukuRadioService.noteOf(state(internet, null)).endsWith("QoS not sent"))
-        assertTrue(ShizukuRadioService.noteOf(state(internet, qos("EpsQos", 8))).endsWith("QoS EpsQos"))
-        assertNull(ShizukuRadioService.bearerOf(state(ApnSetting.TYPE_MMS, qos("EpsQos", 8))))
+        assertEquals(BearerQos(false, 8, false), PreciseRadioMonitor.bearerOf(state(internet, qos("EpsQos", 8))))
+        assertEquals(BearerQos(true, 5, false), PreciseRadioMonitor.bearerOf(state(ApnSetting.TYPE_IMS, qos("EpsQos", 5))))
+        assertEquals(BearerQos(false, 9, true), PreciseRadioMonitor.bearerOf(state(internet, qos("NrQos", 9, 1, 0))))
+        assertNull(PreciseRadioMonitor.bearerOf(state(internet, null)))
+        assertTrue(PreciseRadioMonitor.noteOf(state(internet, null)).endsWith("QoS not sent"))
+        assertTrue(PreciseRadioMonitor.noteOf(state(internet, qos("EpsQos", 8))).endsWith("QoS EpsQos"))
+        assertNull(PreciseRadioMonitor.bearerOf(state(ApnSetting.TYPE_MMS, qos("EpsQos", 8))))
     }
 
     /** Hidden from the SDK: EpsQos(downlink, uplink, qci) and NrQos(downlink, uplink, qfi, 5qi, window). */
