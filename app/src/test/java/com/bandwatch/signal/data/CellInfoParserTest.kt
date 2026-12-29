@@ -3,6 +3,7 @@ package com.bandwatch.signal.data
 import android.app.Application
 import android.telephony.CellInfo
 import com.bandwatch.signal.model.CellConnectionRole
+import com.bandwatch.signal.model.CellSnapshot
 import com.bandwatch.signal.model.CellularSnapshot
 import com.bandwatch.signal.model.NetworkTech
 import com.bandwatch.signal.model.NrSignal
@@ -190,5 +191,9 @@ class CellInfoParserTest {
         val five = CellularSnapshot(carrierBandwidthsKhz = listOf(10_000, 20_000, 10_000, 10_000, 15_000))
         assertEquals("5xCA" to "10+20+10+10+15 MHz", five.aggregatedWidths)
         assertNull(CellularSnapshot(carrierBandwidthsKhz = listOf(15_000)).aggregatedWidths)
+        // A 100 MHz 5G width in the list can't be shown as part of the 4G combo.
+        val anchor = CellSnapshot(NetworkTech.LTE, CellConnectionRole.PRIMARY_SERVING, isRegistered = true)
+        assertNull(five.copy(primaryCell = anchor, carrierBandwidthsKhz = listOf(10_000, 100_000)).aggregatedWidths)
+        assertEquals(five.aggregatedWidths, five.copy(primaryCell = anchor).aggregatedWidths)
     }
 }

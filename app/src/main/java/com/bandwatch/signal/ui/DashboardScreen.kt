@@ -144,6 +144,7 @@ internal fun DashboardScreen(
 ) {
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
     var showToolsSheet by rememberSaveable { mutableStateOf(false) }
+    var showLabsSheet by rememberSaveable { mutableStateOf(false) }
     var showQosSheet by rememberSaveable { mutableStateOf(false) }
     var showFccSpectrumSheet by rememberSaveable { mutableStateOf(false) }
     var showCopyLocationSheet by rememberSaveable { mutableStateOf(false) }
@@ -403,11 +404,9 @@ internal fun DashboardScreen(
             onOpenTowerLog = onOpenTowerLog,
             onOpenMiniWindow = onOpenMiniWindow,
             onOpenSamsungMenu = onOpenSamsungMenu,
-            // Without Shizuku or root there is nothing to show, so the row stays hidden.
-            onOpenQos = { showQosSheet = true }.takeIf {
-                settings.rootReadingsEnabled || (settings.shizukuEnabled && shizukuStatus != null)
-            },
-            showBandSelection = settings.shizukuEnabled,
+            // Hidden until a SIM really reports a reading, which needs Shizuku or root.
+            onOpenQos = { showQosSheet = true }.takeIf { simRadioDetails.values.any { it.hasQosClass } },
+            showBandSelection = settings.shizukuEnabled && shizukuStatus == ShizukuStatus.CONNECTED,
             onDismiss = { showToolsSheet = false }
         )
     }
@@ -416,14 +415,25 @@ internal fun DashboardScreen(
         SimQosSheet(
             slots = snapshot.simSlots,
             detailsBySubscription = simRadioDetails,
-            status = shizukuStatus,
-            enabled = settings.shizukuEnabled,
-            onDismiss = { showQosSheet = false },
-            onEnable = { onToggleShizuku(true) },
-            onAllow = onAllowShizuku,
-            onSetUp = { onOpenExternalUrl("https://shizuku.rikka.app/guide/setup/") },
-            rootStatus = rootRadioStatus
+            onDismiss = { showQosSheet = false }
         )
+    }
+
+    if (showLabsSheet) {
+        LabsSheet(onDismiss = { showLabsSheet = false }) {
+            LabsContent(
+                settings = settings,
+                features = labsFeatures(
+                    simRadioDetails.values, shizukuStatus, rootRadioStatus, hasSamsungMenus = onOpenSamsungMenu != null
+                ),
+                shizukuStatus = shizukuStatus,
+                onToggleShizuku = onToggleShizuku,
+                onAllowShizuku = onAllowShizuku,
+                onGetShizuku = { onOpenExternalUrl("https://shizuku.rikka.app/guide/setup/") },
+                rootStatus = rootRadioStatus,
+                onToggleRootReadings = onToggleRootReadings
+            )
+        }
     }
 
     if (showSettingsSheet) {
@@ -440,12 +450,10 @@ internal fun DashboardScreen(
             onToggleKeepScreenOn = onToggleKeepScreenOn,
             onTogglePrivacyMode = onTogglePrivacyMode,
             onToggleTowerIdsInPrivacyMode = onToggleTowerIdsInPrivacyMode,
-            shizukuStatus = shizukuStatus,
-            rootRadioStatus = rootRadioStatus,
-            onToggleRootReadings = onToggleRootReadings,
-            onToggleShizuku = onToggleShizuku,
-            onAllowShizuku = onAllowShizuku,
-            onGetShizuku = { onOpenExternalUrl("https://shizuku.rikka.app/guide/setup/") }
+            onOpenLabs = {
+                showSettingsSheet = false
+                showLabsSheet = true
+            }
         )
     }
 
@@ -702,7 +710,7 @@ private fun MinimalCarrierSection(
 
         val lines = listOfNotNull(
             rfPairs,
-            snapshot.aggregatedWidths?.takeIf { isFirstSection && !snapshot.hasEvery4gWidth }?.let { listOf(it) },
+            snapshot.aggregatedWidths?.takeIf { cell == snapshot.primaryCell && !snapshot.hasEvery4gWidth }?.let { listOf(it) },
             towerPairs
         ).filter { it.isNotEmpty() }
         lines.dropLast(1).forEach { InlineTelemetryLine(pairs = it) }
@@ -1032,11 +1040,11 @@ private fun CarrierText(
 }
 
 @Composable
-private fun RootReadingsSetting(enabled: Boolean, status: RootRadioStatus, onToggle: (Boolean) -> Unit) {
+internal fun RootReadingsSetting(enabled: Boolean, status: RootRadioStatus, onToggle: (Boolean) -> Unit) {
     Column {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Read more using root (experimental)", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = RfColors.TextPrimary)
+                Text("Read more using root", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = RfColors.TextPrimary)
                 Text(
                     "Only for phones that are already rooted. Reads bands, QCI and AMBR where the phone reports them.",
                     fontSize = 12.sp,
@@ -1570,12 +1578,7 @@ private fun SettingsBottomSheet(
     onToggleKeepScreenOn: (Boolean) -> Unit,
     onTogglePrivacyMode: (Boolean) -> Unit,
     onToggleTowerIdsInPrivacyMode: (Boolean) -> Unit,
-    shizukuStatus: ShizukuStatus?,
-    onToggleShizuku: (Boolean) -> Unit,
-    onAllowShizuku: () -> Unit,
-    onGetShizuku: () -> Unit,
-    rootRadioStatus: RootRadioStatus,
-    onToggleRootReadings: (Boolean) -> Unit
+    onOpenLabs: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -1658,11 +1661,13 @@ private fun SettingsBottomSheet(
                 }
             }
 
-            shizukuStatus?.let {
-                ShizukuSetting(settings.shizukuEnabled, it, onToggleShizuku, onAllowShizuku, onGetShizuku)
-            }
-
-            RootReadingsSetting(settings.rootReadingsEnabled, rootRadioStatus, onToggleRootReadings)
+            ToolSheetRow(
+                iconRes = R.drawable.ic_bolt,
+                iconTint = RfColors.LteAmber,
+                title = "Labs (experimental)",
+                subtitle = "Extra readings with Shizuku or root",
+                onClick = onOpenLabs
+            )
 
             // Status bar notification
             Row(

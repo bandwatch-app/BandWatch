@@ -299,9 +299,14 @@ data class CellularSnapshot(
     val hasEvery4gWidth: Boolean
         get() = channels.filter { it.tech == NetworkTech.LTE }.let { lte -> lte.isNotEmpty() && lte.all { it.widthKhz != null } }
 
-    /** Example: "5xCA" to "10+20+10+10+15 MHz". Null unless Android reports two or more carriers. */
+    /**
+     * Example: "5xCA" to "10+20+10+10+15 MHz". These belong to [primaryCell]'s network, so on NSA they are the
+     * 4G widths. Null unless Android reports two or more carriers, or if a 5G width is mixed in with the 4G ones.
+     */
     val aggregatedWidths: Pair<String, String>?
-        get() = carrierBandwidthsKhz.takeIf { it.size > 1 }?.let { widths ->
+        get() = carrierBandwidthsKhz.takeIf { widths ->
+            widths.size > 1 && (primaryCell?.tech != NetworkTech.LTE || widths.all { it in LTE_WIDTHS_KHZ })
+        }?.let { widths ->
             "${widths.size}xCA" to widths.joinToString("+") { mhz(it) } + " MHz"
         }
 

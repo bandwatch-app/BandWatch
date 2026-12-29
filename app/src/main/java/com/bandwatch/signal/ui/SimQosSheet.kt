@@ -10,7 +10,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -20,8 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bandwatch.signal.model.RadioDetails
 import com.bandwatch.signal.model.SimSlotInfo
-import com.bandwatch.signal.root.RootRadioStatus
-import com.bandwatch.signal.shizuku.ShizukuStatus
 import com.bandwatch.signal.ui.theme.RfColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -29,13 +26,7 @@ import com.bandwatch.signal.ui.theme.RfColors
 internal fun SimQosSheet(
     slots: List<SimSlotInfo>,
     detailsBySubscription: Map<Int, RadioDetails>,
-    status: ShizukuStatus?,
-    enabled: Boolean,
-    onDismiss: () -> Unit,
-    onEnable: () -> Unit,
-    onAllow: () -> Unit,
-    onSetUp: () -> Unit,
-    rootStatus: RootRadioStatus
+    onDismiss: () -> Unit
 ) {
     val slotIndices = (listOf(0, 1) + slots.map { it.slotIndex }.filter { it >= 0 }).sorted().distinct()
     ModalBottomSheet(
@@ -52,20 +43,6 @@ internal fun SimQosSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("SIM QoS", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            when {
-                rootStatus == RootRadioStatus.CONNECTED -> Unit
-                rootStatus == RootRadioStatus.CONNECTING -> QosText(rootStatus.label)
-                rootStatus == RootRadioStatus.UNAVAILABLE && (status == null || !enabled) -> QosText(rootStatus.label)
-                status == null -> QosText("Enable root readings in Settings to read SIM QoS on this device.")
-                !enabled -> TextButton(onClick = onEnable) { Text("Enable Shizuku readings") }
-                status == ShizukuStatus.NOT_RUNNING -> {
-                    QosText(status.label)
-                    TextButton(onClick = onSetUp) { Text("Set up Shizuku") }
-                }
-                status == ShizukuStatus.NEEDS_PERMISSION ->
-                    TextButton(onClick = onAllow) { Text("Allow BandWatch to use Shizuku") }
-                status != ShizukuStatus.CONNECTED -> QosText(status.label)
-            }
             slotIndices.forEach { slotIndex ->
                 val slot = slots.firstOrNull { it.slotIndex == slotIndex }
                 key(slotIndex, slot?.subscriptionId) {
@@ -83,14 +60,7 @@ internal fun SimQosSheet(
                         val bearers = details?.bearers.orEmpty().distinct()
                         val contexts = details?.modemQos.orEmpty()
                         if (bearers.isEmpty() && contexts.isEmpty()) {
-                            QosText(when {
-                                rootStatus == RootRadioStatus.CONNECTING -> "Waiting for QCI / 5QI…"
-                                rootStatus != RootRadioStatus.CONNECTED &&
-                                    (!enabled || status != ShizukuStatus.CONNECTED) -> "QCI / 5QI unavailable"
-                                details == null -> "Waiting for QCI / 5QI…"
-                                details.error != null -> "Could not read QCI / 5QI"
-                                else -> "QCI / 5QI not reported"
-                            })
+                            QosText("QCI / 5QI not reported")
                         } else {
                             bearers.forEach {
                                 val connection = if (it.isIms) "IMS" else "Mobile data"

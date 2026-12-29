@@ -508,7 +508,7 @@ private fun ToolsSectionHeader(label: String) {
 }
 
 @Composable
-private fun ToolSheetRow(
+internal fun ToolSheetRow(
     @DrawableRes iconRes: Int,
     iconTint: Color,
     title: String,

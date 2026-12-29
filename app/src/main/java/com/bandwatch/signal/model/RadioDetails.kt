@@ -47,6 +47,13 @@ data class RadioDetails(
     val modemQos: List<ModemQosContext> = emptyList(),
     val modemChannels: List<RadioChannel> = emptyList()
 ) {
+    /** QCI or 5QI for at least one connection. */
+    val hasQosClass: Boolean
+        get() = bearers.isNotEmpty() || modemQos.isNotEmpty()
+
+    val hasAmbr: Boolean
+        get() = modemQos.any { it.downlinkAmbrKbps != null || it.uplinkAmbrKbps != null }
+
     fun toJson(): String = JSONObject()
         .put("channels", encodeChannels(channels))
         .put("modemChannels", encodeChannels(modemChannels))
