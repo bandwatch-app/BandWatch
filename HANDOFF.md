@@ -39,7 +39,7 @@
      - `n77` in `3450–3550 MHz` → **`3.45 GHz DoD`**
      - `n77` in `3700–3980 MHz` → **`3.7 GHz C-Band`**
      - `n41` → **`2.5 GHz EBS / BRS`**
-   - **AT&T / Cricket site badge:** Keep `CarrierSiteClassifier.kt` showing `ATT iDAS`, `ATT SC`, etc. on AT&T/Cricket (`310-410` / `313-100`).
+   - **AT&T site badge:** Keep `CarrierSiteClassifier.kt` showing `ATT iDAS`, `ATT SC`, etc. on AT&T's network (`310-410` / `313-100`). In public text call it AT&T only: resellers such as Cricket use the same towers, so don't name them as if they had their own.
    - **Status bar monitor (`SignalMonitorService.kt`):** Must completely remove the notification (`stopForeground(STOP_FOREGROUND_REMOVE)` + `cancel(NOTIFICATION_ID)`) when toggled OFF, and throttle updates cleanly so the icon never freezes on Samsung.
    - **Keep the dashboard compact:** the mode and carrier share one line on NSA as they do on LTE, so don't repeat the bands there. The `RSRQ/SINR` toggle shares each band's last line.
 3. **Privacy Mode:**
@@ -77,7 +77,7 @@
 - `app/src/main/java/com/bandwatch/signal/data/WifiMonitor.kt` & `rf/WifiBandLookup.kt` — Live Wi-Fi NetworkCallback + WifiManager reader, 802.11 channel/band/standard/RSSI helpers.
 - `app/src/main/java/com/bandwatch/signal/rf/RfBandLookup.kt` — 3GPP LTE/NR lookups, frequency-aware DoD/C-Band/EBS labels, calibrated RSRP bars.
 - `app/src/main/java/com/bandwatch/signal/rf/NetworkModeResolver.kt` — 5G SA/NSA/EN-DC mode resolver.
-- `app/src/main/java/com/bandwatch/signal/rf/CarrierSiteClassifier.kt` — AT&T/Cricket small cell & iDAS heuristic classifier.
+- `app/src/main/java/com/bandwatch/signal/rf/CarrierSiteClassifier.kt` — AT&T small cell & iDAS heuristic classifier.
 - `app/src/main/java/com/bandwatch/signal/data/SimCellSelector.kt` — Picks the SIM to monitor and filters cells to it.
 - `app/src/main/java/com/bandwatch/signal/service/SignalMonitorService.kt` & `StatusBarIconRenderer.kt` — Foreground status bar icon service.
 - `app/src/main/java/com/bandwatch/signal/data/FccSpectrumRepository.kt` — Finds the county and loads its state's spectrum.
